@@ -1,27 +1,19 @@
-import { useState } from "react"
+import "./TransactionList.css"
+import { format, subDays } from "date-fns"
+import { es } from "date-fns/locale"
+import { useMemo, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import {
-  Badge,
-  Button,
-  Card,
-  CardBody,
-  Collapse,
-  Flex,
-  Grid,
-  GridItem,
   Skeleton,
-  Spacer,
   Stack,
   Text,
-  useDisclosure,
 } from "@chakra-ui/react"
-import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "@chakra-ui/icons"
 
 // components
 import InventoryTransaction from "./InventoryTransaction"
 import WithoutResults from "../common/WithoutResults"
 import NewRecordPanel from "../common/NewRecordPanel"
-import RangeDateFilter, { RangeDate } from "../common/RangeDateFilter"
+import PeriodFilter from "../common/PeriodFilter"
 
 // custom hooks
 import { useInventoryTransactions } from "../../hooks/useInventoryTransactions"
@@ -38,7 +30,6 @@ const InventoryTransactions = (): JSX.Element => {
     startDate: today,
     endDate: today,
   })
-  const { isOpen, onToggle } = useDisclosure()
 
   const queryInventoryTransactions = useInventoryTransactions({
     startDate: rangeDate.startDate,
@@ -58,18 +49,6 @@ const InventoryTransactions = (): JSX.Element => {
   //   throwError(queryCategories?.error)
   // }
 
-  const onSubmit = (nextRangeDate: RangeDate) => {
-    if (
-      nextRangeDate.startDate !== undefined &&
-      nextRangeDate.endDate !== undefined
-    ) {
-      setRangeDate({
-        startDate: nextRangeDate.startDate,
-        endDate: nextRangeDate.endDate,
-      })
-    }
-  }
-
   const handleAddInventoryTransaction = () => {
     navigate("/inventoryTransactions/add")
   }
@@ -78,227 +57,53 @@ const InventoryTransactions = (): JSX.Element => {
     navigate("/inventoryTransactions/bulk-add")
   }
 
-  const inventoryTransactionList = inventoryTransactions?.map(
-    (inventoryTransaction) => {
-      if (
-        inventoryTransaction._id !== undefined &&
-        inventoryTransaction.createdAt !== undefined
-      ) {
-        return (
-          <InventoryTransaction
-            key={inventoryTransaction?._id + inventoryTransaction?.createdAt}
-            inventoryTransaction={inventoryTransaction}
-          />
-        )
-      }
-
-      return undefined
-    },
-  )
-
-  const numberColumn = checkRole(ProfileBase.inventoryTransactions.viewActions)
-    ? 6
-    : 5
-  const desktopTemplateColumns = checkRole(
-    ProfileBase.inventoryTransactions.viewActions,
-  )
-    ? "minmax(0, 3.6fr) minmax(0, 1fr) minmax(0, 0.85fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.45fr)"
-    : "minmax(0, 3.6fr) minmax(0, 1fr) minmax(0, 0.85fr) minmax(0, 1fr) minmax(0, 1fr)"
-  const hasActiveDateFilter =
-    rangeDate.startDate !== today || rangeDate.endDate !== today
-
-  if (queryInventoryTransactions?.isLoading) {
-    return (
-      <>
-        <Card variant="outline" mt={5} mb={3}>
-          <CardBody>
-            <Stack>
-              <Skeleton height="20px" />
-              <Skeleton height="20px" />
-              <Skeleton height="20px" />
-            </Stack>
-          </CardBody>
-        </Card>
-        <Card variant="filled" mb={3}>
-          <CardBody>
-            <Flex>
-              <Spacer />
-              <Skeleton
-                width={"170px"}
-                startColor="purple.500"
-                endColor="purple.300"
-                height="40px"
-                borderRadius={"5px"}
-              />
-            </Flex>
-          </CardBody>
-        </Card>
-        <Card variant="outline" mb={3}>
-          <CardBody>
-            <Stack>
-              <Skeleton height="10px" />
-              <Skeleton height="10px" />
-              <Skeleton height="10px" />
-            </Stack>
-          </CardBody>
-        </Card>
-        <Card variant="outline" mb={3}>
-          <CardBody>
-            <Stack>
-              <Skeleton height="10px" />
-              <Skeleton height="10px" />
-              <Skeleton height="10px" />
-            </Stack>
-          </CardBody>
-        </Card>
-        <Card variant="outline" mb={3}>
-          <CardBody>
-            <Stack>
-              <Skeleton height="10px" />
-              <Skeleton height="10px" />
-              <Skeleton height="10px" />
-            </Stack>
-          </CardBody>
-        </Card>
-        <Card variant="outline" mb={3}>
-          <CardBody>
-            <Stack>
-              <Skeleton height="10px" />
-              <Skeleton height="10px" />
-              <Skeleton height="10px" />
-            </Stack>
-          </CardBody>
-        </Card>
-        <Card variant="outline" mb={3}>
-          <CardBody>
-            <Stack>
-              <Skeleton height="10px" />
-              <Skeleton height="10px" />
-              <Skeleton height="10px" />
-            </Stack>
-          </CardBody>
-        </Card>
-      </>
-    )
-  }
-
+  const days = useMemo(() => {
+    const groups = new Map<string, IInventoryTransactionFullRelated[]>()
+    const sorted = (inventoryTransactions ?? [])
+      .filter(row => row._id && row.createdAt && Number.isFinite(new Date(row.createdAt).getTime()))
+      .sort((a, b) => new Date(b.createdAt!).getTime() - new Date(a.createdAt!).getTime())
+    for (const row of sorted) {
+      const day = format(new Date(row.createdAt!), "yyyy-MM-dd")
+      const group = groups.get(day)
+      if (group) group.push(row)
+      else groups.set(day, [row])
+    }
+    return Array.from(groups)
+  }, [inventoryTransactions])
+  const yesterday = format(subDays(new Date(), 1), "yyyy-MM-dd")
+  const hasActions = checkRole(ProfileBase.inventoryTransactions.viewActions)
   return (
     <>
-      {!queryInventoryTransactions?.isError &&
-        !queryInventoryTransactions?.isLoading && (
-          <NewRecordPanel
-            handleAddRecord={handleAddInventoryTransaction}
-            noRecords={inventoryTransactionList?.length}
-            title="transacciones"
-            buttonLabel="Nueva transacción"
-            roles={ProfileBase.inventoryTransactions.create}
-            showBulkBtn={true}
-            handleAddBulkRecords={handleAddBulkInventoryTransaction}
-          />
-        )}
-
+      <NewRecordPanel
+        handleAddRecord={handleAddInventoryTransaction}
+        noRecords={inventoryTransactions?.length ?? 0}
+        title="transacciones"
+        buttonLabel="Nueva transacción"
+        roles={ProfileBase.inventoryTransactions.create}
+        showBulkBtn={true}
+        handleAddBulkRecords={handleAddBulkInventoryTransaction}
+      />
       <Stack spacing={3}>
-        <Card variant="outline">
-          <CardBody>
-            <Flex
-              direction={{ base: "column", md: "row" }}
-              align={{ base: "stretch", md: "center" }}
-              justify="space-between"
-              gap={3}
-            >
-              <Flex align="center" gap={3} wrap="wrap">
-                <Button
-                  onClick={onToggle}
-                  leftIcon={hasActiveDateFilter ? <CheckIcon /> : undefined}
-                  rightIcon={isOpen ? <ChevronUpIcon /> : <ChevronDownIcon />}
-                  colorScheme={isOpen || hasActiveDateFilter ? "purple" : "gray"}
-                  variant={isOpen || hasActiveDateFilter ? "solid" : "outline"}
-                  size={{ base: "sm", md: "md" }}
-                  width={{ base: "fit-content", md: "auto" }}
-                >
-                  {isOpen ? "Ocultar filtros" : "Mostrar filtros"}
-                </Button>
-                {hasActiveDateFilter && (
-                  <Badge colorScheme="purple" variant="subtle" px={2} py={1}>
-                    Filtros activos
-                  </Badge>
-                )}
-              </Flex>
-              <Text fontSize="sm" color="gray.500" display={{ base: "none", md: "block" }}>
-                Filtrá por rango de fechas solo cuando lo necesites.
-              </Text>
-            </Flex>
-            <Collapse in={isOpen} animateOpacity>
-              <Grid templateColumns="repeat(12, 1fr)" gap={3} mt={4}>
-                <GridItem colSpan={{ base: 12, md: 5, lg: 4 }}>
-                  <RangeDateFilter onSubmit={onSubmit} rangeDate={rangeDate} />
-                </GridItem>
-              </Grid>
-            </Collapse>
-          </CardBody>
-        </Card>
-
+        <PeriodFilter label="Período de transacciones" today={today} value={rangeDate} onChange={setRangeDate} />
+        {queryInventoryTransactions.isLoading && <Skeleton height="72px" />}
+        {queryInventoryTransactions.isError && <Text role="alert">No se pudieron cargar las transacciones.</Text>}
         {!queryInventoryTransactions?.isError &&
           queryInventoryTransactions?.data?.length !== undefined &&
           queryInventoryTransactions?.data?.length > 0 &&
           !queryInventoryTransactions?.isLoading && (
-            <Grid gap={2} templateColumns="repeat(12, 1fr)">
-              <GridItem
-                display={{ base: "none", md: "block" }}
-                colSpan={12}
-              >
-                <Card variant="outline">
-                  <CardBody>
-                    <Grid
-                      templateColumns={{
-                        base: `repeat(${numberColumn}, 1fr)`,
-                        md: desktopTemplateColumns,
-                      }}
-                      gap={2}
-                      alignItems={"center"}
-                    >
-                      <GridItem minW={0}>
-                        <Flex direction="column" gap={2}>
-                          <Text fontWeight="bold">Insumo</Text>
-                        </Flex>
-                      </GridItem>
-                      <GridItem minW={0}>
-                        <Flex direction="column" gap={2} placeItems={"center"}>
-                          <Text fontWeight="bold">Tipo</Text>
-                        </Flex>
-                      </GridItem>
-                      <GridItem minW={0}>
-                        <Flex direction="column" gap={2} placeItems={"center"}>
-                          <Text fontWeight="bold">Cantidad</Text>
-                        </Flex>
-                      </GridItem>
-                      <GridItem minW={0}>
-                        <Flex direction="column" gap={2} placeItems={"center"}>
-                          <Text fontWeight="bold">Stock Antes</Text>
-                        </Flex>
-                      </GridItem>
-                      <GridItem minW={0}>
-                        <Flex direction="column" gap={2} placeItems={"center"}>
-                          <Text fontWeight="bold">Stock Actual</Text>
-                        </Flex>
-                      </GridItem>
-                      {checkRole(ProfileBase.inventoryTransactions.viewActions) && (
-                        <GridItem minW={0}>
-                          <Flex direction="column" gap={2} placeItems={"center"}>
-                            <Text fontWeight="bold" textAlign="center">
-                              Acciones
-                            </Text>
-                          </Flex>
-                        </GridItem>
-                      )}
-                    </Grid>
-                  </CardBody>
-                </Card>
-              </GridItem>
-              <GridItem colSpan={12}>
-                {inventoryTransactionList}
-              </GridItem>
-            </Grid>
+            <div className="tx-ledger"><table aria-label="Transacciones de inventario">
+              <thead><tr><th>Insumo</th><th>Movimiento</th><th className="tx-qty">Cantidad</th>
+                <th>Stock antes → después</th>{hasActions && <th aria-label="Acciones" />}</tr></thead>
+              {days.map(([day, rows]) => (
+                <tbody key={day}>
+                  <tr className="tx-day"><th scope="rowgroup" colSpan={hasActions ? 5 : 4}>
+                    {day === today ? "Hoy · " : day === yesterday ? "Ayer · " : ""}
+                    {format(new Date(rows[0].createdAt!), day.startsWith(today.slice(0, 4)) ? "d MMM" : "d MMM yyyy", { locale: es })}
+                  </th></tr>
+                  {rows.map(row => <InventoryTransaction key={row._id} inventoryTransaction={row} />)}
+                </tbody>
+              ))}
+            </table></div>
           )}
 
         {!queryInventoryTransactions?.isError &&

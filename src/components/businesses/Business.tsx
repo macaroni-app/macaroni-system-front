@@ -1,27 +1,10 @@
-import {
-  Grid,
-  GridItem,
-  Card,
-  CardBody,
-  Text,
-  Flex,
-  Popover,
-  PopoverTrigger,
-  Button,
-  Portal,
-  PopoverContent,
-  PopoverArrow,
-  PopoverBody,
-  VStack,
-  useDisclosure,
-  Badge,
-} from "@chakra-ui/react"
+import { useDisclosure } from "@chakra-ui/react"
 
 import CustomModal from "../common/CustomModal"
 
 import { useNavigate } from "react-router-dom"
 
-import ActionMenuButton from "../common/ActionMenuButton"
+import CatalogActions from "../common/CatalogActions"
 import { useState } from "react"
 
 import { useChangeIsActiveBusiness } from "../../hooks/useChangeIsActiveBusiness"
@@ -31,7 +14,6 @@ import { useDeleteBusiness } from "../../hooks/useDeleteBusiness"
 import { IBusiness } from "./types"
 import { AlertColorScheme, AlertStatus } from "../../utils/enums"
 
-import { useCheckRole } from "../../hooks/useCheckRole"
 import ProfileBase from "../common/permissions"
 
 interface Props {
@@ -41,7 +23,6 @@ interface Props {
 const Business = ({ business }: Props) => {
   const navigate = useNavigate()
 
-  const { checkRole } = useCheckRole()
 
   const [isLoading, setIsLoading] = useState(false)
   const [deleteModal, setDeleteModal] = useState(false)
@@ -128,118 +109,17 @@ const Business = ({ business }: Props) => {
   }
 
   return (
-    <GridItem colSpan={5} mb={3}>
-      <Card variant="outline">
-        <CardBody>
-          <Grid templateColumns="repeat(6, 1fr)" gap={2} alignItems="center">
-            <GridItem colSpan={5}>
-              <Flex direction="column" gap={2}>
-                <Text noOfLines={1} fontSize="xl" align="start" mr={4}>
-                  {business.name}
-                </Text>
-                <Badge
-                  variant="subtle"
-                  colorScheme={business?.isActive ? "green" : "red"}
-                  alignSelf={"start"}
-                >
-                  {business?.isActive ? "Activo" : "Inactivo"}
-                </Badge>
-              </Flex>
-            </GridItem>
-
-            <GridItem colSpan={1} colStart={6}>
-              <Flex direction="column" gap={2}>
-                {checkRole(ProfileBase.businesses.viewActions) && (
-                  <Popover placement="bottom-start">
-                    <PopoverTrigger>
-                      <ActionMenuButton ariaLabel="Acciones del negocio" />
-                    </PopoverTrigger>
-                    <Portal>
-                      <PopoverContent width="3xs">
-                        <PopoverArrow />
-                        <PopoverBody p={0}>
-                          <VStack spacing={1} align="stretch">
-                            {checkRole(ProfileBase.businesses.view) && (
-                              <Button
-                                onClick={() => handleDetails()}
-                                variant={"blue"}
-                                colorScheme="blue"
-                                justifyContent={"start"}
-                                size="md"
-                                _hover={{
-                                  textDecoration: "none",
-                                  color: "purple",
-                                  bg: "purple.100",
-                                }}
-                              >
-                                Ver detalles
-                              </Button>
-                            )}
-                            {checkRole(ProfileBase.businesses.edit) && (
-                              <Button
-                                onClick={() => handleEdit()}
-                                variant={"blue"}
-                                colorScheme="blue"
-                                justifyContent={"start"}
-                                size="md"
-                                _hover={{
-                                  textDecoration: "none",
-                                  color: "purple",
-                                  bg: "purple.100",
-                                }}
-                              >
-                                Editar
-                              </Button>
-                            )}
-                            {checkRole(ProfileBase.businesses.deactivate) && (
-                              <Button
-                                onClick={() => {
-                                  setDeleteModal(false)
-                                  onOpen()
-                                }}
-                                variant={"blue"}
-                                colorScheme="blue"
-                                justifyContent={"start"}
-                                size="md"
-                                _hover={{
-                                  textDecoration: "none",
-                                  color: "purple",
-                                  bg: "purple.100",
-                                }}
-                              >
-                                {business.isActive ? "Desactivar" : "Activar"}
-                              </Button>
-                            )}
-                            {checkRole(ProfileBase.businesses.delete) && (
-                              <Button
-                                onClick={() => {
-                                  setDeleteModal(true)
-                                  onOpen()
-                                }}
-                                variant={"blue"}
-                                colorScheme="blue"
-                                justifyContent={"start"}
-                                size="md"
-                                _hover={{
-                                  textDecoration: "none",
-                                  color: "purple",
-                                  bg: "purple.100",
-                                }}
-                              >
-                                Borrar
-                              </Button>
-                            )}
-                          </VStack>
-                        </PopoverBody>
-                      </PopoverContent>
-                    </Portal>
-                  </Popover>
-                )}
-              </Flex>
-            </GridItem>
-          </Grid>
-        </CardBody>
-      </Card>
+    <>
+      <tr>
+        <td className="asset-name">{business.name}</td>
+        <td className="asset-state" data-active={Boolean(business.isActive)}>{business.isActive ? "Activo" : "Inactivo"}</td>
+        <CatalogActions name={business.name} entity="negocio" permissions={ProfileBase.businesses}
+          onEdit={handleEdit}
+          onDetails={handleDetails}
+          active={business.isActive}
+          onToggle={() => { setDeleteModal(false); onOpen() }}
+          onDelete={() => { setDeleteModal(true); onOpen() }} />
+      </tr>
       <CustomModal
         deleteModal={deleteModal}
         handleChangeIsActive={handleChangeIsActive}
@@ -251,7 +131,7 @@ const Business = ({ business }: Props) => {
         onClose={onClose}
         key={business._id}
       />
-    </GridItem>
+    </>
   )
 }
 

@@ -1,22 +1,17 @@
 import {
-  Grid,
   GridItem,
-  Card,
-  CardBody,
-  Text,
-  Flex,
-  Popover,
-  PopoverTrigger,
-  Button,
+  Menu,
+  MenuButton,
+  MenuList,
+  MenuItem,
+  MenuDivider,
   Portal,
-  PopoverContent,
-  PopoverArrow,
-  PopoverBody,
-  VStack,
+  useColorModeValue,
   useDisclosure,
   Badge,
 } from "@chakra-ui/react"
 
+import { CheckIcon, DeleteIcon, EditIcon, NotAllowedIcon, ViewIcon } from "@chakra-ui/icons"
 import CustomModal from "../common/CustomModal"
 
 import { useNavigate } from "react-router-dom"
@@ -39,6 +34,7 @@ interface Props {
 }
 
 const Client = ({ client }: Props) => {
+  const danger = useColorModeValue("red.600", "red.300")
   const navigate = useNavigate()
 
   const { checkRole } = useCheckRole()
@@ -128,118 +124,45 @@ const Client = ({ client }: Props) => {
   }
 
   return (
-    <GridItem colSpan={5} mb={3}>
-      <Card variant="outline">
-        <CardBody>
-          <Grid templateColumns="repeat(6, 1fr)" gap={2} alignItems="center">
-            <GridItem colSpan={5}>
-              <Flex direction="column" gap={2}>
-                <Text noOfLines={1} fontSize="xl" align="start" mr={4}>
-                  {client.name}
-                </Text>
-                <Badge
-                  variant="subtle"
-                  colorScheme={client?.isActive ? "green" : "red"}
-                  alignSelf={"start"}
-                >
-                  {client?.isActive ? "Activo" : "Inactivo"}
-                </Badge>
-              </Flex>
-            </GridItem>
-
-            <GridItem colSpan={1} colStart={6}>
-              <Flex direction="column" gap={2}>
-                {checkRole(ProfileBase.clients.viewActions) && (
-                  <Popover placement="bottom-start">
-                    <PopoverTrigger>
-                      <ActionMenuButton ariaLabel="Acciones del cliente" />
-                    </PopoverTrigger>
-                    <Portal>
-                      <PopoverContent width="3xs">
-                        <PopoverArrow />
-                        <PopoverBody p={0}>
-                          <VStack spacing={1} align="stretch">
-                            {checkRole(ProfileBase.clients.view) && (
-                              <Button
-                                onClick={() => handleDetails()}
-                                variant={"blue"}
-                                colorScheme="blue"
-                                justifyContent={"start"}
-                                size="md"
-                                _hover={{
-                                  textDecoration: "none",
-                                  color: "purple",
-                                  bg: "purple.100",
-                                }}
-                              >
-                                Ver detalles
-                              </Button>
-                            )}
-                            {checkRole(ProfileBase.clients.edit) && (
-                              <Button
-                                onClick={() => handleEdit()}
-                                variant={"blue"}
-                                colorScheme="blue"
-                                justifyContent={"start"}
-                                size="md"
-                                _hover={{
-                                  textDecoration: "none",
-                                  color: "purple",
-                                  bg: "purple.100",
-                                }}
-                              >
-                                Editar
-                              </Button>
-                            )}
-                            {checkRole(ProfileBase.clients.deactivate) && (
-                              <Button
-                                onClick={() => {
-                                  setDeleteModal(false)
-                                  onOpen()
-                                }}
-                                variant={"blue"}
-                                colorScheme="blue"
-                                justifyContent={"start"}
-                                size="md"
-                                _hover={{
-                                  textDecoration: "none",
-                                  color: "purple",
-                                  bg: "purple.100",
-                                }}
-                              >
-                                {client.isActive ? "Desactivar" : "Activar"}
-                              </Button>
-                            )}
-                            {checkRole(ProfileBase.clients.delete) && (
-                              <Button
-                                onClick={() => {
-                                  setDeleteModal(true)
-                                  onOpen()
-                                }}
-                                variant={"blue"}
-                                colorScheme="blue"
-                                justifyContent={"start"}
-                                size="md"
-                                _hover={{
-                                  textDecoration: "none",
-                                  color: "purple",
-                                  bg: "purple.100",
-                                }}
-                              >
-                                Borrar
-                              </Button>
-                            )}
-                          </VStack>
-                        </PopoverBody>
-                      </PopoverContent>
-                    </Portal>
-                  </Popover>
-                )}
-              </Flex>
-            </GridItem>
-          </Grid>
-        </CardBody>
-      </Card>
+    <GridItem minW={0}>
+      <article className="client-row record">
+<strong className="identity"><span className="avatar">{client.name?.split(/\s+/).slice(0,2).map(word => word[0]).join("")}</span>{client.name}</strong>
+<span>{client.documentType} {client.documentNumber || "—"}</span><span>{client.address || "—"}</span><Badge colorScheme={client.isActive ? "green" : "gray"}>{client.isActive ? "Activo" : "Inactivo"}</Badge>
+        <div className="record-actions">
+          {checkRole(ProfileBase.clients.viewActions) && (
+            <Menu placement="bottom-end" isLazy>
+              <MenuButton as={ActionMenuButton} aria-label={`Acciones del cliente: ${client.name}`}
+                boxSize="38px" bg="appAccentSoft" color="appAccent" borderColor="appBorder"
+                _hover={{ borderColor: "appAccent" }} _expanded={{ borderColor: "appAccent" }} />
+              <Portal>
+                <MenuList minW="12rem" p={1.5} bg="appSurfaceAlt" borderColor="appBorder" borderRadius="xl" boxShadow="xl"
+                  sx={{ "& [role=menuitem]": { bg: "transparent", borderRadius: "md", minH: "40px", fontWeight: 500 },
+                    "& [role=menuitem]:is(:hover,:focus)": { bg: "appAccentSoft" } }}>
+                  {checkRole(ProfileBase.clients.view) && (
+                    <MenuItem icon={<ViewIcon />} onClick={handleDetails}>Ver detalles</MenuItem>
+                  )}
+                  {checkRole(ProfileBase.clients.edit) && (
+                    <MenuItem icon={<EditIcon />} onClick={handleEdit}>Editar cliente</MenuItem>
+                  )}
+                  {checkRole(ProfileBase.clients.deactivate) && (
+                    <MenuItem icon={client.isActive ? <NotAllowedIcon /> : <CheckIcon />}
+                      onClick={() => { setDeleteModal(false); onOpen() }}>
+                      {client.isActive ? "Desactivar cliente" : "Activar cliente"}
+                    </MenuItem>
+                  )}
+                  {checkRole(ProfileBase.clients.delete) && (
+                    <>
+                      <MenuDivider my={1} borderColor="appBorder" />
+                      <MenuItem icon={<DeleteIcon />} color={danger}
+                        onClick={() => { setDeleteModal(true); onOpen() }}>Eliminar cliente</MenuItem>
+                    </>
+                  )}
+                </MenuList>
+              </Portal>
+            </Menu>
+          )}
+        </div>
+      </article>
       <CustomModal
         deleteModal={deleteModal}
         handleChangeIsActive={handleChangeIsActive}

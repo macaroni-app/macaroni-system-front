@@ -1,27 +1,10 @@
-import {
-  Grid,
-  GridItem,
-  Card,
-  CardBody,
-  Text,
-  Flex,
-  Popover,
-  PopoverTrigger,
-  Button,
-  Portal,
-  PopoverContent,
-  PopoverArrow,
-  PopoverBody,
-  VStack,
-  useDisclosure,
-  Badge,
-} from "@chakra-ui/react"
+import { useDisclosure } from "@chakra-ui/react"
 
 import CustomModal from "../common/CustomModal"
 
 import { useNavigate } from "react-router-dom"
 
-import ActionMenuButton from "../common/ActionMenuButton"
+import CatalogActions from "../common/CatalogActions"
 import { useState } from "react"
 
 // import { useDeleteClient } from "../../hooks/useDeleteClient"
@@ -31,7 +14,6 @@ import { useMessage } from "../../hooks/useMessage"
 import { IUserFullRelated } from "./types"
 import { AlertColorScheme, AlertStatus } from "../../utils/enums"
 
-import { useCheckRole } from "../../hooks/useCheckRole"
 
 import ProfileBase from "../common/permissions"
 import { useChangeIsActiveUser } from "../../hooks/useChangeIsActiveUser"
@@ -44,7 +26,6 @@ interface Props {
 const User = ({ user }: Props) => {
   const navigate = useNavigate()
 
-  const { checkRole } = useCheckRole()
 
   const [isLoading, setIsLoading] = useState(false)
   const [deleteModal, setDeleteModal] = useState(false)
@@ -131,124 +112,18 @@ const User = ({ user }: Props) => {
   }
 
   return (
-    <GridItem colSpan={5} mb={3}>
-      <Card variant="outline">
-        <CardBody>
-          <Grid templateColumns="repeat(6, 1fr)" gap={2} alignItems="center">
-            <GridItem colSpan={5}>
-              <Flex direction="column" gap={2}>
-                <Text noOfLines={1} fontSize="xl" align="start" mr={4}>
-                  {user.firstName} - {user.lastName}
-                </Text>
-                <Badge
-                  variant="subtle"
-                  colorScheme={user?.isActive ? "green" : "red"}
-                  alignSelf={"start"}
-                >
-                  {user?.isActive ? "Activo" : "Inactivo"}
-                </Badge>
-                <Text fontSize="xs" align="start">
-                  Rol:{" "}
-                  <Text fontWeight={"bold"} as={"span"}>
-                    {user?.role?.name}
-                  </Text>
-                </Text>
-              </Flex>
-            </GridItem>
-
-            <GridItem colSpan={1} colStart={6}>
-              <Flex direction="column" gap={2}>
-                {checkRole(ProfileBase.users.viewActions) && (
-                  <Popover placement="bottom-start">
-                    <PopoverTrigger>
-                      <ActionMenuButton ariaLabel="Acciones del usuario" />
-                    </PopoverTrigger>
-                    <Portal>
-                      <PopoverContent width="3xs">
-                        <PopoverArrow />
-                        <PopoverBody p={0}>
-                          <VStack spacing={1} align="stretch">
-                            {checkRole(ProfileBase.users.view) && (
-                              <Button
-                                onClick={() => handleViewDetails()}
-                                variant={"blue"}
-                                colorScheme="blue"
-                                justifyContent={"start"}
-                                size="md"
-                                _hover={{
-                                  textDecoration: "none",
-                                  color: "purple",
-                                  bg: "purple.100",
-                                }}
-                              >
-                                Ver detalles
-                              </Button>
-                            )}
-                            {checkRole(ProfileBase.users.edit) && (
-                              <Button
-                                onClick={() => handleEdit()}
-                                variant={"blue"}
-                                colorScheme="blue"
-                                justifyContent={"start"}
-                                size="md"
-                                _hover={{
-                                  textDecoration: "none",
-                                  color: "purple",
-                                  bg: "purple.100",
-                                }}
-                              >
-                                Editar
-                              </Button>
-                            )}
-                            {checkRole(ProfileBase.users.deactivate) && (
-                              <Button
-                                onClick={() => {
-                                  setDeleteModal(false)
-                                  onOpen()
-                                }}
-                                variant={"blue"}
-                                colorScheme="blue"
-                                justifyContent={"start"}
-                                size="md"
-                                _hover={{
-                                  textDecoration: "none",
-                                  color: "purple",
-                                  bg: "purple.100",
-                                }}
-                              >
-                                {user.isActive ? "Desactivar" : "Activar"}
-                              </Button>
-                            )}
-                            {checkRole(ProfileBase.users.delete) && (
-                              <Button
-                                onClick={() => {
-                                  setDeleteModal(true)
-                                  onOpen()
-                                }}
-                                variant={"blue"}
-                                colorScheme="blue"
-                                justifyContent={"start"}
-                                size="md"
-                                _hover={{
-                                  textDecoration: "none",
-                                  color: "purple",
-                                  bg: "purple.100",
-                                }}
-                              >
-                                Borrar
-                              </Button>
-                            )}
-                          </VStack>
-                        </PopoverBody>
-                      </PopoverContent>
-                    </Portal>
-                  </Popover>
-                )}
-              </Flex>
-            </GridItem>
-          </Grid>
-        </CardBody>
-      </Card>
+    <>
+      <tr>
+        <td className="asset-name">{[user.firstName, user.lastName].filter(Boolean).join(" ")}</td>
+        <td className="asset-category">{user.role?.name || "—"}</td>
+        <td className="asset-state" data-active={Boolean(user.isActive)}>{user.isActive ? "Activo" : "Inactivo"}</td>
+        <CatalogActions name={[user.firstName, user.lastName].filter(Boolean).join(" ")} entity="usuario" permissions={ProfileBase.users}
+          onEdit={handleEdit}
+          onDetails={handleViewDetails}
+          active={user.isActive}
+          onToggle={() => { setDeleteModal(false); onOpen() }}
+          onDelete={() => { setDeleteModal(true); onOpen() }} />
+      </tr>
       <CustomModal
         deleteModal={deleteModal}
         handleChangeIsActive={handleChangeIsActive}
@@ -260,7 +135,7 @@ const User = ({ user }: Props) => {
         onClose={onClose}
         key={user._id}
       />
-    </GridItem>
+    </>
   )
 }
 

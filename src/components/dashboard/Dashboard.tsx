@@ -1,4 +1,8 @@
-import { Grid, GridItem } from "@chakra-ui/react";
+import { displayMoney } from "../../utils/displayMoney";
+import DailySalesChart from "./DailySalesChart";
+import { Button, Flex, Grid, GridItem, Heading, Text } from "@chakra-ui/react";
+
+import { Link } from "react-router-dom";
 
 // custom hooks
 import { useInventories } from "../../hooks/useInventories";
@@ -91,165 +95,85 @@ const Dashboard = () => {
   // Net revenues
   const netRevenue = Number(totalRevenues - totalFixedCosts);
 
+  const canViewStats = checkRole(ProfileBase.dashboard.stats);
+  const fixedCostsReady = queryFixedCosts.isSuccess;
+  const metrics = [
+    { title: "Ventas cobradas", amount: totalBillings,
+      secondary: { label: "Total facturado", value: querySales.isSuccess ? displayMoney.format(totalBilled) : "—" } },
+    { title: "Costo de ventas", amount: totalCosts,
+      secondary: { label: "Costo fijo", value: fixedCostsReady ? displayMoney.format(totalFixedCosts) : "—" } },
+    { title: "Ganancia bruta", amount: totalRevenues,
+      secondary: { label: "Ganancia neta", value: fixedCostsReady && querySales.isSuccess ? displayMoney.format(netRevenue) : "—" } },
+  ];
+
   return (
-    <Grid templateColumns="repeat(12, 1fr)" gap={3}>
-      {checkRole(ProfileBase.dashboard.stats) && (
+    <Grid templateColumns="repeat(12, minmax(0, 1fr))" gap={{ base: 3, md: 4 }}>
+      <GridItem colSpan={12}>
+        <Flex align="center" justify="space-between" gap={3} wrap="wrap">
+          <Heading as="h1" size={{ base: "lg", md: "xl" }}>Tablero</Heading>
+          <Flex className="dashboard-tools" align="center" gap={4} wrap="wrap">
+            <Text className="period-label">
+              {new Intl.DateTimeFormat("es-AR", { month: "long", year: "numeric" }).format(new Date())}
+            </Text>
+            {checkRole(ProfileBase.sales.create) && (
+              <Button as={Link} to="/sales/add" colorScheme="brand">+ Nueva venta</Button>
+            )}
+          </Flex>
+        </Flex>
+      </GridItem>
+      {canViewStats && (
         <>
-          <GridItem colSpan={{ base: 12, md: 6 }}>
-            <Grid templateColumns="repeat(12, 1fr)" gap={3}>
-              <GridItem colSpan={{ base: 12 }}>
-                <Grid templateColumns="repeat(12, 1fr)" gap={3}>
-                  <GridItem colSpan={{ base: 12, md: 6 }}>
-                    {querySales.isLoading && (
-                      <SimpleBoardSkeleton numberRows={3} />
-                    )}
-                    {!querySales.isLoading && (
-                      <SimpleBoard
-                        title="Facturación"
-                        amount={totalBillings}
-                        size={billings?.length}
-                        fontColor="black"
-                      />
-                    )}
-                  </GridItem>
-                  <GridItem colSpan={{ base: 12, md: 6 }}>
-                    {querySales.isLoading && (
-                      <SimpleBoardSkeleton numberRows={3} />
-                    )}
-                    {!querySales.isLoading && (
-                      <SimpleBoard
-                        title="Total facturado"
-                        amount={totalBilled}
-                        size={billedAmounts?.length}
-                        fontColor="black"
-                      />
-                    )}
-                  </GridItem>
-                </Grid>
-              </GridItem>
-              <GridItem colSpan={{ base: 12 }}>
-                <Grid templateColumns="repeat(12, 1fr)" gap={3}>
-                  <GridItem colSpan={{ base: 12, md: 6 }}>
-                    {querySales.isLoading && (
-                      <SimpleBoardSkeleton numberRows={3} />
-                    )}
-                    {!querySales.isLoading && (
-                      <SimpleBoard
-                        title="Costo"
-                        amount={totalCosts}
-                        size={sales?.length}
-                        fontColor="black"
-                      />
-                    )}
-                  </GridItem>
-                  <GridItem colSpan={{ base: 12, md: 6 }}>
-                    {queryFixedCosts.isLoading && (
-                      <SimpleBoardSkeleton numberRows={3} />
-                    )}
-                    {!queryFixedCosts.isLoading && (
-                      <SimpleBoard
-                        title="Costo fijo"
-                        amount={totalFixedCosts}
-                        size={assetCosts?.length}
-                        fontColor="black"
-                      />
-                    )}
-                  </GridItem>
-                </Grid>
-              </GridItem>
-            </Grid>
-          </GridItem>
-          <GridItem colSpan={{ base: 12, md: 6 }}>
-            <Grid templateColumns="repeat(12, 1fr)" gap={3}>
-              <GridItem colSpan={{ base: 12 }}>
-                <Grid templateColumns="repeat(12, 1fr)" gap={3}>
-                  <GridItem colSpan={{ base: 12, md: 6 }}>
-                    {querySales.isLoading && (
-                      <SimpleBoardSkeleton numberRows={3} />
-                    )}
-                    {!querySales.isLoading && (
-                      <SimpleBoard
-                        title="Ganancia"
-                        amount={totalRevenues}
-                        size={billings?.length}
-                        fontColor="black"
-                      />
-                    )}
-                  </GridItem>
-                  <GridItem colSpan={{ base: 12, md: 6 }}>
-                    {querySales.isLoading && (
-                      <SimpleBoardSkeleton numberRows={3} />
-                    )}
-                    {!querySales.isLoading && (
-                      <SimpleBoard
-                        title="Ganancia neta"
-                        amount={netRevenue}
-                        size={billings?.length}
-                        fontColor="black"
-                      />
-                    )}
-                  </GridItem>
-                </Grid>
-              </GridItem>
-              <GridItem colSpan={{ base: 12 }}>
-                {queryInventories.isLoading && (
-                  <SimpleBoardSkeleton numberRows={3} />
-                )}
-                {!queryInventories.isLoading && (
-                  <SimpleBoard
-                    title="Costo total del stock"
-                    amount={totalAssetCosts}
-                    size={assetCosts?.length}
-                    fontColor="black"
-                  />
-                )}
-              </GridItem>
+          <GridItem colSpan={12}>
+            <Grid templateColumns="repeat(12, minmax(0, 1fr))" gap={{ base: 2, md: 0 }}
+              bg={{ md: "appSurface" }} borderRadius="xl" overflow="hidden"
+              borderWidth={{ md: "1px" }} borderColor="appBorder"
+              sx={{ "@media (min-width: 48em)": { "& .chakra-card": { border: 0, boxShadow: "none", borderRadius: 0 }, "& > div + div": { borderInlineStartWidth: "1px", borderColor: "appBorder" } } }}>
+          {metrics.map(({ title, amount, secondary }, index) => (
+            <GridItem key={title} colSpan={{ base: index === 0 ? 12 : 6, md: 4 }}>
+              {querySales.isLoading ? <SimpleBoardSkeleton numberRows={2} /> :
+                <SimpleBoard title={title} amount={amount} secondary={secondary} fontColor="appText" />}
+            </GridItem>
+          ))}
             </Grid>
           </GridItem>
         </>
       )}
-      {checkRole(ProfileBase.dashboard.stats) && (
-        <GridItem colSpan={{ base: 12 }}>
-          <SalesByPaymentChannelChart />
+      {checkRole(ProfileBase.dashboard.stockTab) && (
+        <GridItem colSpan={{ base: 12, xl: canViewStats ? 8 : 12 }} minW={0}>
+          {queryInventories.isLoading ? <SimpleBoardSkeleton numberRows={4} /> :
+            <QuickInventoryReport inventories={inventories} failed={queryInventories.isError}
+              stockCost={canViewStats && queryInventories.isSuccess ? displayMoney.format(totalAssetCosts) : undefined} />}
         </GridItem>
       )}
-      {checkRole(ProfileBase.dashboard.stats) && (
-        <GridItem colSpan={{ base: 12 }}>
-          <LineChart />
-        </GridItem>
+      {canViewStats && (
+        <>
+          <GridItem colSpan={{ base: 12, xl: 4 }} minW={0}><SalesByPaymentChannelChart /></GridItem>
+          <GridItem colSpan={12}><TopSoldProductsChart /></GridItem>
+          <GridItem colSpan={12}><DailySalesChart sales={sales} /></GridItem>
+          <GridItem colSpan={12}><SalesCostsProfitChart /></GridItem>
+          <GridItem colSpan={12}><LineChart /></GridItem>
+        </>
       )}
       {checkRole(ProfileBase.dashboard.stockTab) && (
         <>
-          <GridItem colSpan={{ base: 12, md: 6 }}>
-            {queryInventories.isLoading && (
-              <SimpleBoardSkeleton numberRows={7} />
-            )}
-            {!queryInventories.isLoading && <QuickInventoryReport />}
-          </GridItem>
-          <GridItem colSpan={{ base: 12, md: 6 }}>
-            {queryInventories.isLoading && (
-              <SimpleBoardSkeleton numberRows={7} />
-            )}
-            {!queryInventories.isLoading && <BarChart />}
-          </GridItem>
-          <GridItem colSpan={{ base: 12 }}>
-            <SellableReservedStockChart />
+          <GridItem colSpan={12} minW={0}>
+            <details>
+              <summary>Ver gráficos de costo y reservas del inventario</summary>
+              <Grid templateColumns={{ base: "minmax(0, 1fr)", xl: "repeat(2, minmax(0, 1fr))" }} gap={4} mt={3}>
+                <GridItem minW={0}><BarChart /></GridItem>
+                <GridItem minW={0}><SellableReservedStockChart /></GridItem>
+              </Grid>
+            </details>
           </GridItem>
           <GridItem colSpan={{ base: 12 }}>
             <InventoryMovementsByReasonChart />
           </GridItem>
         </>
       )}
-      {checkRole(ProfileBase.dashboard.stats) && (
+      {canViewStats && (
         <>
           <GridItem colSpan={{ base: 12 }}>
-            <SalesCostsProfitChart />
-          </GridItem>
-          <GridItem colSpan={{ base: 12 }}>
             <PendingOrderPaymentsChart />
-          </GridItem>
-          <GridItem colSpan={{ base: 12 }}>
-            <TopSoldProductsChart />
           </GridItem>
           <GridItem colSpan={{ base: 12 }}>
             <InventoryTransactionReport />

@@ -1,0 +1,24 @@
+.tx-ledger { border:1px solid var(--chakra-colors-chakra-border-color); border-radius:12px; overflow:hidden; background:var(--chakra-colors-chakra-body-bg); }
+.tx-ledger table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; text-align:left; }
+.tx-ledger th,.tx-ledger td { padding:.65rem .7rem; }
+.tx-ledger thead { font-size:.85rem; color:var(--chakra-colors-appMutedText); }
+.tx-day { background:var(--chakra-colors-chakra-subtle-bg,rgba(135,133,152,.12)); font-size:.875rem; }
+.tx-ledger tbody td { border-top:1px solid var(--chakra-colors-chakra-border-color); }
+.tx-ledger .tx-qty { text-align:right; font-weight:650; }
+.tx-stock { white-space:nowrap; }
+.tx-stock small {display:none}
+.tx-name { overflow-wrap:anywhere; font-weight:550; }
+.tx-actions {text-align:right;}
+@media(max-width:767px) {
+ .tx-ledger table,.tx-ledger tbody { display:block; }
+ .tx-ledger thead { position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden; }
+ .tx-day,.tx-day th {display:block}
+ .tx-record {position:relative;display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"name name qty" "type stock actions";gap:.2rem .5rem;padding:.5rem .65rem;border-top:1px solid var(--chakra-colors-chakra-border-color);}
+ .tx-ledger tbody .tx-record td {border:0;padding:0}
+ .tx-name {grid-area:name}
+ .tx-type {grid-area:type}
+ .tx-stock {grid-area:stock;font-size:.85rem}
+ .tx-stock small {display:inline;font-size:inherit}
+ .tx-qty {grid-area:qty}
+ .tx-actions {grid-area:actions}
+}

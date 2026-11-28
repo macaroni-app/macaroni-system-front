@@ -1,21 +1,17 @@
+import { DeleteIcon } from "@chakra-ui/icons"
 import { useState } from "react"
 
 import {
   Badge,
-  Grid,
   GridItem,
-  Card,
-  CardBody,
   Text,
-  Flex,
-  Popover,
-  PopoverTrigger,
+  Menu,
+  MenuButton,
+  MenuItem,
+  MenuList,
+  useColorModeValue,
   Button,
   Portal,
-  PopoverContent,
-  PopoverArrow,
-  PopoverBody,
-  VStack,
   useDisclosure,
   Modal,
   ModalOverlay,
@@ -49,6 +45,8 @@ interface Props {
 }
 
 const Inventory = ({ inventory }: Props) => {
+  const danger = useColorModeValue("red.600", "red.300")
+  const dangerHover = useColorModeValue("red.50", "whiteAlpha.100")
   const navigate = useNavigate()
 
   const { checkRole } = useCheckRole()
@@ -106,106 +104,32 @@ const Inventory = ({ inventory }: Props) => {
     typeof inventory.asset === "string" ? inventory.asset : inventory.asset?.name
 
   return (
-    <GridItem colSpan={5} mb={3}>
-      <Card variant="outline">
-        <CardBody>
-          <Grid templateColumns="repeat(6, 1fr)" gap={2} alignItems="center">
-            <GridItem colSpan={5}>
-              <Flex direction="column" gap={2}>
-                <Flex alignItems="center" gap={2} wrap="wrap">
-                  <Text noOfLines={1} fontSize="xl" align="start" mr={4}>
-                    {inventoryDisplayName}
-                  </Text>
-                  {quantityReserved > 0 && (
-                    <Badge colorScheme="orange">Con reserva</Badge>
-                  )}
-                </Flex>
-                <Flex alignItems="center" gap={2} wrap="wrap">
-                  {baseAssetName && (
-                    <Badge colorScheme="gray" variant="subtle">
-                      Base: {baseAssetName}
-                    </Badge>
-                  )}
-                  {variantLabel && (
-                    <Badge colorScheme="purple" variant="subtle">
-                      Variante: {variantLabel}
-                    </Badge>
-                  )}
-                </Flex>
-                <Text fontSize="xs" align="start">
-                  Stock fisico:{" "}
-                  <Text fontWeight={"bold"} as={"span"}>
-                    {quantityAvailable}
-                  </Text>
-                </Text>
-                <Text fontSize="xs" align="start">
-                  Reservado:{" "}
-                  <Text fontWeight={"bold"} as={"span"} color={quantityReserved > 0 ? "orange.500" : undefined}>
-                    {quantityReserved}
-                  </Text>
-                </Text>
-                <Text fontSize="xs" align="start">
-                  Vendible ahora:{" "}
-                  <Text fontWeight={"bold"} as={"span"} color={quantitySellable > 0 ? "green.600" : "red.500"}>
-                    {quantitySellable}
-                  </Text>
-                </Text>
-              </Flex>
-            </GridItem>
-
-            <GridItem colSpan={1} colStart={6}>
-              <Flex direction="column" gap={2}>
-                {checkRole(ProfileBase.inventories.viewActions) && (
-                  <Popover placement="bottom-start">
-                    <PopoverTrigger>
-                      <ActionMenuButton ariaLabel="Acciones del inventario" />
-                    </PopoverTrigger>
-                    <Portal>
-                      <PopoverContent width="3xs">
-                        <PopoverArrow />
-                        <PopoverBody p={0}>
-                          <VStack spacing={1} align="stretch">
-                            {/* <Button
-                            onClick={() => handleEdit()}
-                            variant={"blue"}
-                            colorScheme="blue"
-                            justifyContent={"start"}
-                            size="md"
-                            _hover={{
-                              textDecoration: "none",
-                              color: "purple",
-                              bg: "purple.100",
-                            }}
-                          >
-                            Editar
-                          </Button> */}
-                            {checkRole(ProfileBase.inventories.delete) && (
-                              <Button
-                                onClick={onOpen}
-                                variant={"blue"}
-                                colorScheme="blue"
-                                justifyContent={"start"}
-                                size="md"
-                                _hover={{
-                                  textDecoration: "none",
-                                  color: "purple",
-                                  bg: "purple.100",
-                                }}
-                              >
-                                Borrar
-                              </Button>
-                            )}
-                          </VStack>
-                        </PopoverBody>
-                      </PopoverContent>
-                    </Portal>
-                  </Popover>
-                )}
-              </Flex>
-            </GridItem>
-          </Grid>
-        </CardBody>
-      </Card>
+    <GridItem minW={0}>
+      <article className="inventory-row record">
+<strong className="identity"><span className="catalog-mark" aria-hidden="true">▦</span>{baseAssetName || inventoryDisplayName}</strong>
+<span><Badge colorScheme="purple">{variantLabel || "Sin variante"}</Badge></span>
+<span><small>Disponible</small>{quantitySellable}</span>
+<span><small>Reservado</small>{quantityReserved}</span>
+<span><small>Físico</small>{quantityAvailable}</span>
+        <div className="record-actions">
+          {checkRole(ProfileBase.inventories.viewActions) && checkRole(ProfileBase.inventories.delete) && (
+            <Menu placement="bottom-end" isLazy>
+              <MenuButton as={ActionMenuButton} aria-label={`Acciones del inventario: ${inventoryDisplayName}`}
+                boxSize="38px" bg="appAccentSoft" color="appAccent" borderColor="appBorder"
+                _hover={{ borderColor: "appAccent" }} _expanded={{ borderColor: "appAccent" }} />
+              <Portal>
+                <MenuList minW="0" p={1.5} bg="appSurfaceAlt" borderColor="appBorder" borderRadius="xl" boxShadow="xl">
+                  <MenuItem icon={<DeleteIcon />} color={danger} bg="transparent" borderRadius="md"
+                    minH="40px" fontWeight={500} _focus={{ bg: dangerHover }} _hover={{ bg: dangerHover }}
+                    onClick={onOpen}>
+                    Eliminar registro
+                  </MenuItem>
+                </MenuList>
+              </Portal>
+            </Menu>
+          )}
+        </div>
+      </article>
       <Modal
         closeOnOverlayClick={false}
         isCentered
@@ -215,11 +139,11 @@ const Inventory = ({ inventory }: Props) => {
       >
         <ModalOverlay />
         <ModalContent>
-          <ModalHeader>Borrar insumo</ModalHeader>
+          <ModalHeader>Eliminar registro de inventario</ModalHeader>
           <ModalCloseButton />
           <ModalBody>
             <p>
-              ¿Estás seguro de eliminar el insumo{" "}
+              ¿Querés eliminar el registro de inventario de{" "}
               <Text as={"b"}>{inventoryDisplayName}</Text>?
             </p>
           </ModalBody>
@@ -230,7 +154,7 @@ const Inventory = ({ inventory }: Props) => {
               mr={3}
               onClick={() => handleDelete()}
             >
-              Borrar
+              Eliminar registro
             </Button>
             <Button onClick={onClose} variant="ghost">
               Cancelar

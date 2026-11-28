@@ -185,10 +185,9 @@ const SalesCostsProfitChart = () => {
   if (!querySalesReport?.isLoading && groupedSales?.length > 0) {
     return (
       <Card variant="outline" mb={3}>
-        <CardHeader textAlign="center">
-          <Heading size="lg">
-            Ventas vs costos vs ganancia últimos {numberOfMonth} meses
-          </Heading>
+        <CardHeader>
+          <Heading size="md">Ventas, costos y ganancia</Heading>
+          <Text fontSize="sm" color="appMutedText">Últimos {numberOfMonth} meses</Text>
         </CardHeader>
         <CardBody>
           <Flex

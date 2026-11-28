@@ -4,15 +4,12 @@ import {
   CardBody,
   Flex,
   Spacer,
-  Text,
   Stack,
   Skeleton,
-  FormControl,
   // FormLabel,
   Input,
   GridItem,
   Button,
-  ButtonGroup,
 } from "@chakra-ui/react"
 
 import { useNavigate } from "react-router-dom"
@@ -131,74 +128,15 @@ const Products = () => {
           <NewRecordPanel
             handleAddRecord={handleAddProduct}
             noRecords={productList?.length}
+            toolbar={checkRole(ProfileBase.products.edit) && <Button variant="outline" onClick={handleBulkPriceUpdate}>Actualizar precios</Button>}
             title="productos"
             buttonLabel="Nuevo producto"
             roles={ProfileBase.products.create}
           />
-          {checkRole(ProfileBase.products.edit) && (
-            <Card variant="outline" mt={5} mb={3}>
-              <CardBody>
-                <Flex
-                  alignItems={{ base: "stretch", md: "center" }}
-                  direction={{ base: "column", md: "row" }}
-                  gap={3}
-                >
-                  <Text flex={1}>
-                    Actualizá precios por menor y por mayor de varios productos a la vez.
-                  </Text>
-                  <Button colorScheme="purple" onClick={handleBulkPriceUpdate}>
-                    Actualizar precios
-                  </Button>
-                </Flex>
-              </CardBody>
-            </Card>
-          )}
-          <Card variant="outline" mt={5} mb={3}>
-            <CardBody>
-              <Stack spacing={4}>
-                <ButtonGroup
-                  isAttached={false}
-                  flexWrap="wrap"
-                  gap={2}
-                  size="sm"
-                >
-                  <Button
-                    colorScheme={statusFilter === "active" ? "purple" : "gray"}
-                    variant={statusFilter === "active" ? "solid" : "outline"}
-                    onClick={() => setStatusFilter("active")}
-                  >
-                    Activos
-                  </Button>
-                  <Button
-                    colorScheme={statusFilter === "inactive" ? "purple" : "gray"}
-                    variant={statusFilter === "inactive" ? "solid" : "outline"}
-                    onClick={() => setStatusFilter("inactive")}
-                  >
-                    Inactivos
-                  </Button>
-                  <Button
-                    colorScheme={statusFilter === "all" ? "purple" : "gray"}
-                    variant={statusFilter === "all" ? "solid" : "outline"}
-                    onClick={() => setStatusFilter("all")}
-                  >
-                    Todos
-                  </Button>
-                </ButtonGroup>
-                <Flex>
-                  <FormControl>
-                    <Input
-                      name="searchValue"
-                      type="text"
-                      value={searchValue}
-                      onChange={(e) => handleSetSearchValue(e)}
-                      placeholder="Buscar producto ..."
-                      required
-                    />
-                  </FormControl>
-                </Flex>
-              </Stack>
-            </CardBody>
-          </Card>
+          <div className="list-toolbar"><Input type="search" aria-label="Buscar productos" placeholder="Buscar productos" value={searchValue} onChange={handleSetSearchValue} />
+            <select aria-label="Estado del producto" value={statusFilter} onChange={e => setStatusFilter(e.target.value as ProductStatusFilter)}>
+              <option value="active">Activos</option><option value="inactive">Inactivos</option><option value="all">Todos</option>
+            </select></div>
         </>
       )}
 
@@ -261,60 +199,8 @@ const Products = () => {
         </>
       )}
 
-      <Grid gap={2} templateColumns="repeat(12, 1fr)">
-        <GridItem
-          display={{ base: "none", md: "block" }}
-          colSpan={{ base: 12, md: 12, lg: 12 }}
-          colStart={{ base: 1, md: 1, lg: 1 }}
-        >
-          {!queryProducts?.isLoading && !queryProducts?.isError && (
-            <Card variant="outline" mb={3}>
-              <CardBody>
-                <Grid
-                  templateColumns="repeat(7, 1fr)"
-                  gap={2}
-                  alignItems={"center"}
-                >
-                  <GridItem>
-                    <Flex direction="column" gap={2}>
-                      <Text fontWeight="bold">Producto</Text>
-                    </Flex>
-                  </GridItem>
-                  <GridItem>
-                    <Flex direction="column" gap={2} placeItems={"center"}>
-                      <Text fontWeight="bold">Estado</Text>
-                    </Flex>
-                  </GridItem>
-                  <GridItem>
-                    <Flex direction="column" gap={2} placeItems={"center"}>
-                      <Text fontWeight="bold">Categoria</Text>
-                    </Flex>
-                  </GridItem>
-                  <GridItem>
-                    <Flex direction="column" gap={2} placeItems={"center"}>
-                      <Text fontWeight="bold">Costo</Text>
-                    </Flex>
-                  </GridItem>
-                  <GridItem>
-                    <Flex direction="column" gap={2} placeItems={"center"}>
-                      <Text fontWeight="bold">Precio x menor</Text>
-                    </Flex>
-                  </GridItem>
-                  <GridItem>
-                    <Flex direction="column" gap={2} placeItems={"center"}>
-                      <Text fontWeight="bold">Precio x mayor</Text>
-                    </Flex>
-                  </GridItem>
-                  <GridItem>
-                    <Flex direction="column" gap={2} placeItems={"end"}>
-                      <Text fontWeight="bold">Acciones</Text>
-                    </Flex>
-                  </GridItem>
-                </Grid>
-              </CardBody>
-            </Card>
-          )}
-        </GridItem>
+      <Grid className="record-list" gap={0} templateColumns="repeat(12, 1fr)">
+        <GridItem colSpan={12}><div className="product-row row-labels"><span>Nombre</span><span>Categoría y estado</span><span>Precio mayorista</span><span>Precio minorista</span><span>Costo</span><span></span></div></GridItem>
         <GridItem
           colSpan={{ base: 12, md: 12, lg: 12 }}
           colStart={{ base: 1, md: 1, lg: 1 }}
@@ -323,10 +209,10 @@ const Products = () => {
             queryProducts?.data?.length > 0 &&
             !queryProducts?.isLoading &&
             !queryProducts?.isError && <>{productList}</>}
-          {queryProducts?.data?.length === 0 &&
+          {productList?.length === 0 &&
             !queryProducts?.isError &&
             !queryProducts?.isLoading && (
-              <WithoutResults text={"No se encontró resultados."} />
+              <WithoutResults text={searchValue ? "No hay productos que coincidan con la búsqueda." : "No hay productos para este estado."} />
             )}
         </GridItem>
       </Grid>

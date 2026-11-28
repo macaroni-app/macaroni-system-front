@@ -1,27 +1,10 @@
-import {
-  Grid,
-  GridItem,
-  Card,
-  CardBody,
-  Text,
-  Flex,
-  Popover,
-  PopoverTrigger,
-  Button,
-  Portal,
-  PopoverContent,
-  PopoverArrow,
-  PopoverBody,
-  VStack,
-  useDisclosure,
-  Badge,
-} from "@chakra-ui/react"
+import { useDisclosure } from "@chakra-ui/react"
 
 import CustomModal from "../common/CustomModal"
 
 import { useNavigate } from "react-router-dom"
 
-import ActionMenuButton from "../common/ActionMenuButton"
+import CatalogActions from "../common/CatalogActions"
 import { useState } from "react"
 
 import { useDeleteProductType } from "../../hooks/useDeleteProductType"
@@ -31,7 +14,6 @@ import { useChangeIsActiveProductType } from "../../hooks/useChangeIsActiveProdu
 import { IProductTypeType } from "./types"
 import { AlertColorScheme, AlertStatus } from "../../utils/enums"
 
-import { useCheckRole } from "../../hooks/useCheckRole"
 import ProfileBase from "../common/permissions"
 
 interface Props {
@@ -43,7 +25,6 @@ const ProductType = ({ productType }: Props) => {
 
   const [isLoading, setIsLoading] = useState(false)
 
-  const { checkRole } = useCheckRole()
 
   const [deleteModal, setDeleteModal] = useState(false)
 
@@ -129,104 +110,16 @@ const ProductType = ({ productType }: Props) => {
   const { isOpen, onOpen, onClose } = useDisclosure()
 
   return (
-    <GridItem colSpan={5} mb={3}>
-      <Card variant="outline">
-        <CardBody>
-          <Grid templateColumns="repeat(6, 1fr)" gap={2} alignItems="center">
-            <GridItem colSpan={5}>
-              <Flex direction="column" gap={2}>
-                <Text fontSize="xl" align="start">
-                  {productType.name}
-                </Text>
-                <Badge
-                  variant="subtle"
-                  colorScheme={productType?.isActive ? "green" : "red"}
-                  alignSelf={"start"}
-                >
-                  {productType?.isActive ? "Activo" : "Inactivo"}
-                </Badge>
-              </Flex>
-            </GridItem>
-
-            <GridItem colSpan={1} colStart={6}>
-              <Flex direction="column" gap={2}>
-                {checkRole(ProfileBase.productTypes.viewActions) && (
-                  <Popover placement="bottom-start">
-                    <PopoverTrigger>
-                      <ActionMenuButton ariaLabel="Acciones del tipo de producto" />
-                    </PopoverTrigger>
-                    <Portal>
-                      <PopoverContent width="3xs">
-                        <PopoverArrow />
-                        <PopoverBody p={0}>
-                          <VStack spacing={1} align="stretch">
-                            {checkRole(ProfileBase.productTypes.edit) && (
-                              <Button
-                                onClick={() => handleEdit()}
-                                variant={"blue"}
-                                colorScheme="blue"
-                                justifyContent={"start"}
-                                size="md"
-                                _hover={{
-                                  textDecoration: "none",
-                                  color: "purple",
-                                  bg: "purple.100",
-                                }}
-                              >
-                                Editar
-                              </Button>
-                            )}
-                            {checkRole(ProfileBase.productTypes.deactivate) && (
-                              <Button
-                                onClick={() => {
-                                  setDeleteModal(false)
-                                  onOpen()
-                                }}
-                                variant={"blue"}
-                                colorScheme="blue"
-                                justifyContent={"start"}
-                                size="md"
-                                _hover={{
-                                  textDecoration: "none",
-                                  color: "purple",
-                                  bg: "purple.100",
-                                }}
-                              >
-                                {productType.isActive
-                                  ? "Desactivar"
-                                  : "Activar"}
-                              </Button>
-                            )}
-                            {checkRole(ProfileBase.productTypes.delete) && (
-                              <Button
-                                onClick={() => {
-                                  setDeleteModal(true)
-                                  onOpen()
-                                }}
-                                variant={"blue"}
-                                colorScheme="blue"
-                                justifyContent={"start"}
-                                size="md"
-                                _hover={{
-                                  textDecoration: "none",
-                                  color: "purple",
-                                  bg: "purple.100",
-                                }}
-                              >
-                                Borrar
-                              </Button>
-                            )}
-                          </VStack>
-                        </PopoverBody>
-                      </PopoverContent>
-                    </Portal>
-                  </Popover>
-                )}
-              </Flex>
-            </GridItem>
-          </Grid>
-        </CardBody>
-      </Card>
+    <>
+      <tr>
+        <td className="asset-name">{productType.name}</td>
+        <td className="asset-state" data-active={Boolean(productType.isActive)}>{productType.isActive ? "Activo" : "Inactivo"}</td>
+        <CatalogActions name={productType.name} entity="tipo" permissions={ProfileBase.productTypes}
+          onEdit={handleEdit}
+          active={productType.isActive}
+          onToggle={() => { setDeleteModal(false); onOpen() }}
+          onDelete={() => { setDeleteModal(true); onOpen() }} />
+      </tr>
       <CustomModal
         deleteModal={deleteModal}
         handleChangeIsActive={handleChangeIsActive}
@@ -238,7 +131,7 @@ const ProductType = ({ productType }: Props) => {
         onClose={onClose}
         key={productType._id}
       />
-    </GridItem>
+    </>
   )
 }
 

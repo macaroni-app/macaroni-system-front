@@ -1,3 +1,4 @@
+import { displayMoney } from "../../utils/displayMoney"
 // libs
 import { useNavigate } from "react-router-dom"
 import { useState } from "react"
@@ -12,24 +13,10 @@ import { IAssetFullCategory } from "./types"
 
 // styles
 import {
-  Grid,
-  GridItem,
-  Card,
-  CardBody,
-  Text,
-  Flex,
-  Popover,
-  PopoverTrigger,
-  Button,
-  Portal,
-  PopoverContent,
-  PopoverArrow,
-  PopoverBody,
-  VStack,
-  useDisclosure,
-  Badge,
+  Menu, MenuButton, MenuList, MenuItem, MenuDivider, Portal, useColorModeValue, useDisclosure,
 } from "@chakra-ui/react"
 
+import { CheckIcon, DeleteIcon, EditIcon, NotAllowedIcon } from "@chakra-ui/icons"
 import ActionMenuButton from "../common/ActionMenuButton"
 import { AlertColorScheme, AlertStatus } from "../../utils/enums"
 
@@ -45,6 +32,7 @@ interface Props {
 
 const Asset = ({ asset }: Props): JSX.Element => {
   const navigate = useNavigate()
+  const danger = useColorModeValue("red.600", "red.300")
 
   const { checkRole } = useCheckRole()
 
@@ -124,170 +112,43 @@ const Asset = ({ asset }: Props): JSX.Element => {
 
   const { isOpen, onOpen, onClose } = useDisclosure()
 
-  const numberColumn = checkRole(ProfileBase.assets.viewActions) ? 5 : 4
-
   return (
-    <GridItem colSpan={5} mb={3}>
-      <Card variant="outline">
-        <CardBody>
-          <Grid
-            templateColumns={`repeat(${numberColumn}, 1fr)`}
-            gap={2}
-            alignItems={"center"}
-          >
-            <GridItem colSpan={{ base: 3, md: 1 }}>
-              <Flex direction="column" gap={2}>
-                <Text noOfLines={1} fontSize="xs" align="start" mr={4}>
-                  {asset.name}
-                </Text>
-                <Badge
-                  display={{ md: "none" }}
-                  variant="subtle"
-                  colorScheme="gray"
-                  alignSelf={"flex-start"}
-                >
-                  {asset?.category?.name}
-                </Badge>
-              </Flex>
-            </GridItem>
-            <GridItem display={{ base: "none", md: "block" }}>
-              <Flex direction="column" gap={2} placeItems={"center"}>
-                <Badge
-                  variant="subtle"
-                  colorScheme={asset?.isActive ? "green" : "red"}
-                >
-                  {asset?.isActive ? "Activo" : "Inactivo"}
-                </Badge>
-              </Flex>
-            </GridItem>
-            <GridItem display={{ base: "none", md: "block" }}>
-              <Flex direction="column" gap={2} placeItems={"center"}>
-                <Badge variant="subtle" colorScheme="gray">
-                  {asset?.category?.name}
-                </Badge>
-              </Flex>
-            </GridItem>
-            <GridItem display={{ base: "none", md: "block" }}>
-              <Flex direction="column" gap={2} placeItems={"center"}>
-                {asset.costPrice !== undefined && (
-                  <Text as="b">
-                    {new Intl.NumberFormat("en-US", {
-                      style: "currency",
-                      minimumFractionDigits: 2,
-                      currency: "USD",
-                    }).format(
-                      Number.parseFloat(asset?.costPrice.toFixed(2).toString())
-                    )}
-                  </Text>
+    <>
+      <tr>
+        <td className="asset-name">{asset.name}</td>
+        <td className="asset-category">{asset.category?.name || "—"}</td>
+        <td className="asset-state" data-active={Boolean(asset.isActive)}>{asset.isActive ? "Activo" : "Inactivo"}</td>
+        <td className="asset-cost">{asset.costPrice == null ? "—" : displayMoney.format(asset.costPrice)}</td>
+        {checkRole(ProfileBase.assets.viewActions) && <td className="asset-actions">
+          <Menu placement="bottom-end" isLazy>
+            <MenuButton as={ActionMenuButton} ariaLabel={`Acciones de ${asset.name}`}
+              boxSize="38px" bg="appAccentSoft" color="appAccent" borderColor="appBorder"
+              _hover={{ borderColor: "appAccent" }} _expanded={{ borderColor: "appAccent" }} />
+            <Portal>
+              <MenuList minW="12rem" p={1.5} bg="appSurfaceAlt" borderColor="appBorder" borderRadius="xl" boxShadow="xl"
+                sx={{ "& [role=menuitem]": { bg: "transparent", borderRadius: "md", minH: "40px", fontWeight: 500 },
+                  "& [role=menuitem]:is(:hover,:focus)": { bg: "appAccentSoft" } }}>
+                {checkRole(ProfileBase.assets.edit) && (
+                  <MenuItem icon={<EditIcon />} onClick={handleEdit}>Editar insumo</MenuItem>
                 )}
-              </Flex>
-            </GridItem>
-            <GridItem colStart={{ base: 5 }}>
-              <Flex direction="column" gap={2} placeItems={"center"}>
-                {asset.costPrice !== undefined && (
-                  <Text display={{ md: "none" }} as="b">
-                    {new Intl.NumberFormat("en-US", {
-                      style: "currency",
-                      minimumFractionDigits: 2,
-                      currency: "USD",
-                    }).format(
-                      Number.parseFloat(asset?.costPrice.toFixed(2).toString())
-                    )}
-                  </Text>
+                {checkRole(ProfileBase.assets.deactivate) && (
+                  <MenuItem icon={asset.isActive ? <NotAllowedIcon /> : <CheckIcon />}
+                    onClick={() => { setDeleteModal(false); onOpen() }}>
+                    {asset.isActive ? "Desactivar insumo" : "Activar insumo"}
+                  </MenuItem>
                 )}
-                {checkRole(ProfileBase.assets.viewActions) && (
+                {checkRole(ProfileBase.assets.delete) && (
                   <>
-                    <Popover placement="bottom-start">
-                      <PopoverTrigger>
-                        <ActionMenuButton ariaLabel="Acciones del insumo" />
-                      </PopoverTrigger>
-                      <Portal>
-                        <PopoverContent width="3xs">
-                          <PopoverArrow />
-                          <PopoverBody p={0}>
-                            <VStack spacing={1} align="stretch">
-                              {/* {checkRole(ProfileBase.assets.view) && (
-                                <Button
-                                  onClick={() => handleDetails()}
-                                  variant="blue"
-                                  colorScheme="blue"
-                                  justifyContent={"start"}
-                                  size="md"
-                                  _hover={{
-                                    textDecoration: "none",
-                                    color: "purple",
-                                    bg: "purple.100",
-                                  }}
-                                >
-                                  Ver detalles
-                                </Button>
-                              )} */}
-                              {checkRole(ProfileBase.assets.edit) && (
-                                <Button
-                                  onClick={() => handleEdit()}
-                                  variant={"blue"}
-                                  colorScheme="blue"
-                                  justifyContent={"start"}
-                                  size="md"
-                                  _hover={{
-                                    textDecoration: "none",
-                                    color: "purple",
-                                    bg: "purple.100",
-                                  }}
-                                >
-                                  Editar
-                                </Button>
-                              )}
-                              {checkRole(ProfileBase.assets.deactivate) && (
-                                <Button
-                                  onClick={() => {
-                                    setDeleteModal(false)
-                                    onOpen()
-                                  }}
-                                  variant={"blue"}
-                                  colorScheme="blue"
-                                  justifyContent={"start"}
-                                  size="md"
-                                  _hover={{
-                                    textDecoration: "none",
-                                    color: "purple",
-                                    bg: "purple.100",
-                                  }}
-                                >
-                                  {asset.isActive ? "Desactivar" : "Activar"}
-                                </Button>
-                              )}
-                              {checkRole(ProfileBase.assets.delete) && (
-                                <Button
-                                  onClick={() => {
-                                    setDeleteModal(true)
-                                    onOpen()
-                                  }}
-                                  variant={"blue"}
-                                  colorScheme="blue"
-                                  justifyContent={"start"}
-                                  size="md"
-                                  _hover={{
-                                    textDecoration: "none",
-                                    color: "purple",
-                                    bg: "purple.100",
-                                  }}
-                                >
-                                  Borrar
-                                </Button>
-                              )}
-                            </VStack>
-                          </PopoverBody>
-                        </PopoverContent>
-                      </Portal>
-                    </Popover>
+                    <MenuDivider my={1} borderColor="appBorder" />
+                    <MenuItem icon={<DeleteIcon />} color={danger}
+                      onClick={() => { setDeleteModal(true); onOpen() }}>Eliminar insumo</MenuItem>
                   </>
                 )}
-              </Flex>
-            </GridItem>
-          </Grid>
-        </CardBody>
-      </Card>
+              </MenuList>
+            </Portal>
+          </Menu>
+        </td>}
+      </tr>
       <CustomModal
         deleteModal={deleteModal}
         handleChangeIsActive={handleChangeIsActive}
@@ -299,7 +160,7 @@ const Asset = ({ asset }: Props): JSX.Element => {
         onClose={onClose}
         key={asset._id}
       />
-    </GridItem>
+    </>
   )
 }
 

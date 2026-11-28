@@ -1,35 +1,18 @@
+import "./SaleEntry.css";
+import { getPaymentChannelConfig } from "./paymentChannelConfig";
+import { getLineSubtotal, applySaleDiscount } from "./saleAmounts";
 // libs
 import { useEffect, useMemo, useState } from "react";
 import { SubmitHandler, useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
 // types
-import { ISaleLessRelated, ISaleFullRelated, ISaleItemOmitSale, SalePaymentChannel } from "./types";
+import { ISaleLessRelated, ISaleFullRelated, SalePaymentChannel } from "./types";
 
 import { saleSchema } from "./saleSchema";
 
-import {
-  Grid,
-  GridItem,
-  Button,
-  Card,
-  CardBody,
-  Heading,
-  FormControl,
-  Stack,
-  Text,
-  Flex,
-  SimpleGrid,
-  IconButton,
-  Divider,
-  Checkbox,
-  FormLabel,
-  Input,
-  Box,
-  useColorModeValue,
-} from "@chakra-ui/react";
-
-import { ChevronDownIcon, ChevronUpIcon, DeleteIcon, EditIcon } from "@chakra-ui/icons";
+import { Button, Card, CardBody, Heading, Stack, Text, IconButton, Icon, Input } from "@chakra-ui/react";
+import { AddIcon, DeleteIcon } from "@chakra-ui/icons";
 
 // components
 import Loading from "../common/Loading";
@@ -43,9 +26,8 @@ import {
 import { IClient } from "../clients/types";
 import { IPaymentMethod } from "../paymentMethods/types";
 import { IAssetVariant } from "../assetVariants/types";
-import VariantSelectionsEditor from "../common/VariantSelectionsEditor";
+import SaleVariantPicker from "./SaleVariantPicker";
 import {
-  formatVariantSelections,
   getVariantSelectionCurrentQuantity,
   getVariantSelectionExpectedQuantity,
 } from "../../utils/variants";
@@ -62,18 +44,36 @@ interface Props {
   isLoading: boolean;
 }
 
-const paymentChannelOptions = [
-  { _id: SalePaymentChannel.CASH, name: "Efectivo" },
-  { _id: SalePaymentChannel.BANK_TRANSFER, name: "Transferencia" },
-  { _id: SalePaymentChannel.QR, name: "QR" },
-  { _id: SalePaymentChannel.CARD, name: "Tarjeta" },
-];
-
-const currencyFormatter = new Intl.NumberFormat("en-US", {
+const currencyFormatter = new Intl.NumberFormat("es-AR", {
   style: "currency",
-  minimumFractionDigits: 2,
+  minimumFractionDigits: 0,
   currency: "ARS",
 });
+
+function CashChange({ total }: { total: number }) {
+  const [received, setReceived] = useState("");
+  const amount = received.trim();
+  // Accept Argentine currency notation, including optional thousands separators.
+  const valid = /^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(amount);
+  const receivedCents = Math.round(Number(amount.replace(/\./g, "").replace(",", ".")) * 100);
+  const invalid = amount !== "" && (!valid || !Number.isSafeInteger(receivedCents));
+  const difference = receivedCents - Math.round((total + Number.EPSILON) * 100);
+  const showResult = amount !== "" && !invalid && Number.isFinite(total) && total >= 0;
+
+  return <Stack mb={4} spacing={2}>
+    <label htmlFor="cash-received">Efectivo recibido (opcional)</label>
+    <Input id="cash-received" type="text" inputMode="decimal" autoComplete="off"
+      placeholder="Ej. 10.000" value={received} onChange={event => setReceived(event.target.value)}
+      aria-invalid={invalid} aria-describedby="cash-change-result" />
+    <div id="cash-change-result" role="status" aria-live="polite" aria-atomic="true">
+      {invalid && <Text>Ingresá un importe en pesos, por ejemplo 10.000,50.</Text>}
+      {showResult && <div className="sale-entry-pair">
+        <strong>{difference < 0 ? "Falta cobrar" : "Vuelto"}</strong>
+        <strong>{currencyFormatter.format(Math.abs(difference) / 100)}</strong>
+      </div>}
+    </div>
+  </Stack>;
+}
 
 const SaleFormAdd = ({
   onSubmit,
@@ -86,17 +86,6 @@ const SaleFormAdd = ({
   clients,
   paymentMethods,
 }: Props) => {
-  const subtleCardBg = useColorModeValue("gray.50", "#1D2130");
-  const accentCardBg = useColorModeValue("purple.50", "rgba(129, 70, 230, 0.16)");
-  const mutedTextColor = useColorModeValue("gray.600", "gray.300");
-  const subtleTextColor = useColorModeValue("gray.500", "gray.400");
-  const accentTextColor = useColorModeValue("purple.700", "purple.200");
-  const summaryGradient = useColorModeValue(
-    "linear-gradient(135deg, rgba(128,90,213,0.08), rgba(255,255,255,1))",
-    "linear-gradient(135deg, rgba(129,70,230,0.16), rgba(26,32,44,0.98))"
-  );
-  const summaryBorderColor = useColorModeValue("purple.200", "purple.700");
-
   const [expandedIndex, setExpandedIndex] = useState(0);
 
   const { register, formState, handleSubmit, control, watch, setValue } =
@@ -150,7 +139,7 @@ const SaleFormAdd = ({
 
   const sale = watch();
 
-  const { fields, remove, append } = useFieldArray({
+  const { fields, remove, append, update } = useFieldArray({
     name: "saleItems",
     control,
   });
@@ -237,22 +226,21 @@ const SaleFormAdd = ({
   };
 
   const focusFirstVariantField = (index: number) => {
-    const currentVariantSelections = sale.saleItems?.at(index)?.variantSelections ?? [];
-    const firstExistingIndex = currentVariantSelections.findIndex(
-      (variantSelection) => !!variantSelection?.productItem,
-    );
+    requestAnimationFrame(() => {
+      document.getElementById(getVariantInputPrefix(index))
+        ?.querySelector<HTMLElement>(".sale-flavors")?.focus();
+    });
+  };
 
-    if (firstExistingIndex >= 0) {
-      focusElement(
-        `${getVariantInputPrefix(index)}-variant-${firstExistingIndex}`,
-      );
+  const submitSale = handleSubmit((data) => {
+    const incomplete = (data.saleItems ?? []).findIndex((_, index) => !isVariantSelectionComplete(index));
+    if (incomplete >= 0) {
+      setExpandedIndex(incomplete);
+      focusFirstVariantField(incomplete);
       return;
     }
-
-    setTimeout(() => {
-      focusElement(`${getVariantInputPrefix(index)}-variant-0`);
-    }, 0);
-  };
+    return onSubmit(data);
+  });
 
   const moveToNextItem = (index: number) => {
     const nextIndex = index + 1;
@@ -279,109 +267,13 @@ const SaleFormAdd = ({
     moveToNextItem(index);
   };
 
-  const getTotalSale = () => {
-    let productIds = sale?.saleItems?.map((saleItem) => saleItem.product);
-
-    let productWithSalePrice: IProductFullRelated[] = [];
-
-    productIds?.forEach((productId) =>
-      products?.forEach((product) => {
-        if (product._id === productId) {
-          productWithSalePrice.push(product);
-        }
-      }),
-    );
-
-    let productWithQuantity: ISaleItemOmitSale[] = [];
-
-    productWithSalePrice.forEach((product) => {
-      sale.saleItems?.forEach((saleItem) => {
-        if (product._id === saleItem.product) {
-          productWithQuantity.push({
-            product,
-            quantity: saleItem.quantity,
-          });
-        }
-      });
-    });
-
-    let totalSale = productWithQuantity
-      ?.map((productWithQ) => {
-        if (
-          productWithQ.product?.retailsalePrice !== undefined &&
-          productWithQ.quantity !== undefined
-        ) {
-          if (sale.isRetail) {
-            return (
-              Number(productWithQ.product.retailsalePrice) *
-              Number(productWithQ.quantity)
-            );
-          }
-          return (
-            Number(productWithQ.product.wholesalePrice) *
-            Number(productWithQ.quantity)
-          );
-        }
-      })
-      .reduce((acc, currentValue) => {
-        if (acc !== undefined && currentValue !== undefined) {
-          return acc + currentValue;
-        }
-      }, 0);
-
-    let discount =
-      sale?.discount !== undefined && !isNaN(sale?.discount)
-        ? sale?.discount / 100
-        : 0;
-
-    let totalSaleWithDiscount =
-      totalSale !== undefined ? totalSale - totalSale * discount : 0;
-
-    return totalSaleWithDiscount;
-  };
-
-  const getSubtotal = (index: number) => {
-    let subtotal: number = 0;
-
-    products?.filter((product) => {
-      if (product._id === sale.saleItems?.at(index)?.product) {
-        let quantity = Number(sale?.saleItems?.at(index)?.quantity);
-
-        if (sale !== undefined && sale?.isRetail) {
-          subtotal = Number(product?.retailsalePrice) * quantity;
-        } else {
-          subtotal = Number(product?.wholesalePrice) * quantity;
-        }
-      }
-    });
-
-    let discount =
-      sale?.discount !== undefined && !isNaN(sale?.discount)
-        ? sale?.discount / 100
-        : 0;
-
-    let subTotalWithDiscount =
-      subtotal !== undefined ? subtotal - subtotal * discount : 0;
-
-    return subTotalWithDiscount;
-  };
-
-  const getProductName = (productId?: string) => {
-    if (!productId) {
-      return "Seleccioná un producto";
-    }
-
-    return (
-      products?.find((product) => product._id === productId)?.name ??
-      "Seleccioná un producto"
-    );
-  };
-
-  const getTotalUnits = () =>
-    (sale?.saleItems ?? []).reduce(
-      (accumulator, saleItem) => accumulator + Number(saleItem.quantity ?? 0),
-      0,
-    );
+  const productsById = useMemo(() => new Map(products?.map(p => [p._id, p])), [products]);
+  const lineSubtotals = (sale.saleItems ?? []).map(item =>
+    getLineSubtotal(productsById.get(item.product), item.quantity, sale.isRetail));
+  const subtotal = lineSubtotals.reduce((sum, amount) => sum + amount, 0);
+  const total = applySaleDiscount(subtotal, sale.discount);
+  const units = (sale.saleItems ?? []).reduce((sum, item) => sum + (item.product ? Number(item.quantity || 0) : 0), 0);
+  const selectProps = { register, control, formState, noOptionsMessage: "Sin resultados" };
 
   const handleRemoveItem = (index: number) => {
     const nextIndex = index > 0 ? index - 1 : 0;
@@ -417,444 +309,134 @@ const SaleFormAdd = ({
     <>
       {isLoading && <Loading />}
       {!isLoading && (
-        <Grid templateColumns={{ base: "repeat(12, 1fr)" }} mt={5} mb={10}>
-          <GridItem colSpan={{ base: 10, md: 8 }} colStart={{ base: 2, md: 3 }}>
-            <Card mb={10} variant="outline">
-              <CardBody>
-                <Heading mb={3} textAlign="center" size="lg">
-                  Nueva venta:
-                </Heading>
-                <form
-                  noValidate
-                  onSubmit={handleSubmit(onSubmit)}
-                  onKeyDownCapture={(event) => {
-                    if ((event.key === "Delete" || event.key === "Backspace") && event.altKey) {
-                      if (expandedIndex >= 0 && fields.length > 1) {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        handleRemoveItem(expandedIndex);
-                      }
-                      return;
-                    }
+        <Stack spacing={5} mt={6} mb={10}>
+          <Heading as="h1" size={{ base: "lg", md: "xl" }}>Nueva venta</Heading>
+          <form
+            noValidate
+            onSubmit={submitSale}
+            onKeyDownCapture={(event) => {
+              if ((event.key === "Delete" || event.key === "Backspace") && event.altKey) {
+                if (expandedIndex >= 0 && fields.length > 1) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  handleRemoveItem(expandedIndex);
+                }
+                return;
+              }
 
-                    if (event.key === "Enter" && event.ctrlKey) {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      void handleSubmit(onSubmit)();
-                      return;
-                    }
+              if (event.key === "Enter" && event.ctrlKey) {
+                event.preventDefault();
+                event.stopPropagation();
+                void submitSale();
+                return;
+              }
 
-                    if (event.key === "F4") {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      handleAppendItem();
-                      return;
-                    }
+              if (event.key === "F4") {
+                event.preventDefault();
+                event.stopPropagation();
+                handleAppendItem();
+                return;
+              }
 
-                    if (event.key === "F8") {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      onCancelOperation();
-                      return;
-                    }
+              if (event.key === "F8") {
+                event.preventDefault();
+                event.stopPropagation();
+                onCancelOperation();
+                return;
+              }
 
-                    if (event.key === "Escape" && expandedIndex >= 0) {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      setExpandedIndex(-1);
-                      return;
-                    }
-
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                    }
-                  }}
-                >
-                  <Grid mb={4} templateColumns="repeat(12, 1fr)" gap={4}>
-                    <GridItem colSpan={{ base: 12, md: 6 }}>
-                      <MySelect
-                        formState={formState}
-                        register={register}
-                        field={"client"}
-                        placeholder={"Buscar cliente ..."}
-                        label={"Cliente"}
-                        control={control}
-                        data={clients}
-                        isRequired={true}
-                        noOptionsMessage="No hay datos"
-                      />
-                    </GridItem>
-                    <GridItem colSpan={{ base: 12, md: 3 }}>
-                      <FormControl>
-                        <FormLabel>Total:</FormLabel>
-                        <Input
-                          value={currencyFormatter.format(getTotalSale() || 0)}
-                          disabled={true}
-                        />
-                      </FormControl>
-                    </GridItem>
-                    <GridItem colSpan={{ base: 12, md: 3 }}>
-                      <MyInput
-                        formState={formState}
-                        register={register}
-                        field={"discount"}
-                        type={"number"}
-                        placeholder={"Descuento"}
-                        label={"Descuento"}
-                      />
-                    </GridItem>
-                  </Grid>
-                  <Grid mb={4} templateColumns="repeat(12, 1fr)" gap={4}>
-                    <GridItem colSpan={{ base: 12, md: 4 }}>
-                      <MySelect
-                        formState={formState}
-                        register={register}
-                        field={"paymentMethod"}
-                        placeholder={"Buscar método de pago ..."}
-                        label={"Método de pago"}
-                        control={control}
-                        data={paymentMethods}
-                        isRequired={true}
-                        noOptionsMessage="No hay datos"
-                      />
-                    </GridItem>
-                    <GridItem colSpan={{ base: 12, md: 4 }}>
-                      <MySelect
-                        formState={formState}
-                        register={register}
-                        field={"paymentChannel"}
-                        placeholder={"Seleccionar canal de cobro ..."}
-                        label={"Canal de cobro"}
-                        control={control}
-                        data={paymentChannelOptions as never}
-                        isRequired={true}
-                        noOptionsMessage="No hay datos"
-                      />
-                    </GridItem>
-                    <GridItem colSpan={{ base: 12, md: 4 }}>
-                      <FormControl>
-                        <FormLabel>Por menor?</FormLabel>
-                        <Checkbox
-                          type="checkbox"
-                          colorScheme="purple"
-                          placeholder="Por menor"
-                          {...register("isRetail")}
-                        >
-                          Si
-                        </Checkbox>
-                      </FormControl>
-                    </GridItem>
-                  </Grid>
-
-                  <SimpleGrid columns={{ base: 1, md: 3 }} spacing={3} mb={6}>
-                    <Card variant="outline" bg={subtleCardBg}>
-                      <CardBody py={3}>
-                        <Text fontSize="sm" color={mutedTextColor}>
-                          Items cargados
-                        </Text>
-                        <Heading size="md">{fields.length}</Heading>
-                      </CardBody>
-                    </Card>
-                    <Card variant="outline" bg={subtleCardBg}>
-                      <CardBody py={3}>
-                        <Text fontSize="sm" color={mutedTextColor}>
-                          Unidades totales
-                        </Text>
-                        <Heading size="md">{getTotalUnits()}</Heading>
-                      </CardBody>
-                    </Card>
-                    <Card variant="outline" bg={accentCardBg}>
-                      <CardBody py={3}>
-                        <Text fontSize="sm" color={accentTextColor}>
-                          Total actual
-                        </Text>
-                        <Heading size="md" color={accentTextColor}>
-                          {currencyFormatter.format(getTotalSale() || 0)}
-                        </Heading>
-                      </CardBody>
-                    </Card>
-                  </SimpleGrid>
-
-                  <Grid mb={4}>
-                    <GridItem>
-                      <FormControl>
-                        <Divider orientation="horizontal" />
-                      </FormControl>
-                    </GridItem>
-                  </Grid>
-                  <Grid mb={4}>
-                    <GridItem>
-                      <FormControl>
-                        <Text fontSize="large" fontWeight="semibold">
-                          Productos de la venta
-                        </Text>
-                        <Text fontSize="sm" color={subtleTextColor}>
-                          Atajos: F2 nueva venta, F4 agrega item, Alt+Delete elimina el item activo, Ctrl+Enter guarda, F8 cancela la venta y Esc cierra el item abierto. El canal de cobro es solo para reportes operativos.
-                        </Text>
-                      </FormControl>
-                    </GridItem>
-                  </Grid>
-                  <Grid mb={4}>
-                    <GridItem>
-                      <FormControl>
-                        <Divider orientation="horizontal" />
-                      </FormControl>
-                    </GridItem>
-                  </Grid>
-
-                  <Stack spacing={3}>
-                    {fields.map((field, index) => {
-                      const isExpanded = expandedIndex === index;
-                      const currentProductId = sale.saleItems?.at(index)?.product;
-                      const quantity = Number(sale.saleItems?.at(index)?.quantity ?? 0);
-                      const subtotal = getSubtotal(index);
-                      const productName = getProductName(currentProductId);
-                      const variantSummary = formatVariantSelections(
-                        sale.saleItems?.at(index)?.variantSelections,
-                        assetVariants,
-                      );
-
-                      return (
-                        <Card key={field.id} variant="outline">
-                          <CardBody p={0}>
-                            <Flex
-                              px={4}
-                              py={4}
-                              direction={{ base: "column", md: "row" }}
-                              gap={3}
-                              justify="space-between"
-                              align={{ base: "stretch", md: "center" }}
-                            >
-                              <Box flex="1" minW={0}>
-                                <Flex mb={1} align="center" gap={2} wrap="wrap">
-                                  <Text fontSize="sm" fontWeight="bold" color={subtleTextColor}>
-                                    Item {index + 1}
-                                  </Text>
-                                  <Text fontWeight="semibold" noOfLines={1}>
-                                    {productName}
-                                  </Text>
-                                </Flex>
-                                <Flex wrap="wrap" gap={4} fontSize="sm" color={mutedTextColor}>
-                                  <Text>Cant.: {quantity || 0}</Text>
-                                  <Text>
-                                    Subtotal: {currencyFormatter.format(subtotal || 0)}
-                                  </Text>
-                                </Flex>
-                                {variantSummary && (
-                                  <Text mt={2} fontSize="sm" color={subtleTextColor}>
-                                    {variantSummary}
-                                  </Text>
-                                )}
-                              </Box>
-
-                              <Flex
-                                gap={2}
-                                justify={{ base: "space-between", md: "flex-end" }}
-                                align="center"
-                                width={{ base: "full", md: "auto" }}
-                              >
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  colorScheme="purple"
-                                  variant={isExpanded ? "solid" : "outline"}
-                                  leftIcon={isExpanded ? <ChevronUpIcon /> : <EditIcon />}
-                                  onClick={() => {
-                                    const nextExpandedState =
-                                      expandedIndex === index ? -1 : index;
-                                    setExpandedIndex(nextExpandedState);
-                                    if (nextExpandedState === index) {
-                                      setTimeout(() => {
-                                        focusElement(getProductInputId(index));
-                                      }, 0);
-                                    }
-                                  }}
-                                >
-                                  {isExpanded ? "Listo" : "Editar"}
-                                </Button>
-                                {fields.length > 1 && (
-                                  <IconButton
-                                    type="button"
-                                    variant="outline"
-                                    colorScheme="red"
-                                    onClick={() => handleRemoveItem(index)}
-                                    icon={<DeleteIcon />}
-                                    aria-label="Eliminar item"
-                                  />
-                                )}
-                              </Flex>
-                            </Flex>
-
-                            {isExpanded && (
-                              <>
-                                <Divider />
-                                <Box p={4}>
-                                  <SimpleGrid columns={{ base: 1, lg: 3 }} spacing={4}>
-                                    <MySelect
-                                      field={`saleItems.${index}.product`}
-                                      register={register}
-                                      control={control}
-                                      formState={formState}
-                                      label="Producto"
-                                      placeholder="Buscar producto"
-                                      data={products}
-                                      isDisabled={false}
-                                      isRequired={true}
-                                      inputId={getProductInputId(index)}
-                                      autoFocus={index === 0}
-                                      onValueChange={() => {
-                                        focusElement(getQuantityInputId(index));
-                                      }}
-                                    />
-                                    <MyInput
-                                      formState={formState}
-                                      register={register}
-                                      field={`saleItems.${index}.quantity`}
-                                      type={"number"}
-                                      placeholder={"Cantidad"}
-                                      label={"Cantidad"}
-                                      inputId={getQuantityInputId(index)}
-                                      onKeyDown={(event) => {
-                                        if (event.key !== "Enter" || event.ctrlKey) {
-                                          return;
-                                        }
-                                        event.preventDefault();
-                                        closeCurrentItem(index);
-                                      }}
-                                    />
-                                    <Card variant="outline" bg={subtleCardBg}>
-                                      <CardBody py={3}>
-                                        <Text fontSize="sm" color={mutedTextColor}>
-                                          Subtotal del item
-                                        </Text>
-                                        <Heading size="sm">
-                                          {currencyFormatter.format(subtotal || 0)}
-                                        </Heading>
-                                      </CardBody>
-                                    </Card>
-                                  </SimpleGrid>
-
-                                  <Box mt={4}>
-                                    <VariantSelectionsEditor
-                                      name={`saleItems.${index}.variantSelections`}
-                                      productId={sale.saleItems?.at(index)?.product}
-                                      lineQuantity={Number(
-                                        sale.saleItems?.at(index)?.quantity ?? 0,
-                                      )}
-                                      productItems={productItems}
-                                      assetVariants={assetVariants}
-                                      register={register}
-                                      control={control}
-                                      formState={formState}
-                                      watch={watch}
-                                      inputIdPrefix={getVariantInputPrefix(index)}
-                                      onRequestItemCompletion={() => {
-                                        closeCurrentItem(index);
-                                      }}
-                                    />
-                                  </Box>
-                                </Box>
-                              </>
-                            )}
-                          </CardBody>
-                        </Card>
-                      );
-                    })}
-                  </Stack>
-
-                  <Button
-                    key={"addRows"}
-                    type="button"
-                    variant="ghost"
-                    size={"sm"}
-                    colorScheme="blue"
-                    alignSelf={"start"}
-                    mt={3}
-                    leftIcon={<ChevronDownIcon />}
-                    onClick={handleAppendItem}
-                  >
-                    Agregar item
-                  </Button>
-
-                  <Stack
-                    mt={6}
-                    spacing={3}
-                    direction={{ base: "column", md: "row" }}
-                    justifyContent={"end"}
-                  >
-                    <Grid mb={4}>
-                      <GridItem>
-                        <FormControl>
-                          <Divider orientation="horizontal" />
-                        </FormControl>
-                      </GridItem>
-                    </Grid>
-                    <Grid mb={4} templateColumns="repeat(12, 1fr)" gap={4}>
-                      <GridItem colSpan={{ base: 12, md: 4 }}></GridItem>
-                      <GridItem colSpan={{ base: 12, md: 8 }}>
-                        <Card
-                          size="sm"
-                          variant="outline"
-                          borderColor={summaryBorderColor}
-                          bg={summaryGradient}
-                          boxShadow="sm"
-                        >
-                          <CardBody px={{ base: 4, md: 5 }} py={4}>
-                            <Flex
-                              direction={{ base: "column", md: "row" }}
-                              justify="space-between"
-                              align={{ base: "flex-start", md: "center" }}
-                              gap={3}
-                            >
-                              <Box>
-                                <Text
-                                  fontSize="xs"
-                                  letterSpacing="0.08em"
-                                  textTransform="uppercase"
-                                  color={accentTextColor}
-                                  fontWeight="bold"
-                                >
-                                  Resumen final
-                                </Text>
-                                <Text fontSize="sm" color={mutedTextColor} mt={1}>
-                                  {fields.length} item{fields.length === 1 ? "" : "s"} · {getTotalUnits()} unidades
-                                </Text>
-                              </Box>
-                              <Box textAlign={{ base: "left", md: "right" }}>
-                                <Text fontSize="sm" color={mutedTextColor}>
-                                  Total a cobrar
-                                </Text>
-                                <Heading size="lg" color={accentTextColor}>
-                                  {currencyFormatter.format(getTotalSale() || 0)}
-                                </Heading>
-                              </Box>
-                            </Flex>
-                          </CardBody>
-                        </Card>
-                      </GridItem>
-                    </Grid>
-                    <Button
-                      isLoading={isLoading}
-                      type="submit"
-                      colorScheme="purple"
-                      variant="solid"
-                    >
-                      Guardar
-                    </Button>
-                    <Button
-                      type="button"
-                      onClick={() => onCancelOperation()}
-                      colorScheme="gray"
-                      variant="solid"
-                    >
-                      Cancelar (F8)
-                    </Button>
-                  </Stack>
-                </form>
-              </CardBody>
-            </Card>
-          </GridItem>
-        </Grid>
+              if (event.key === "Enter" && !(event.target instanceof HTMLButtonElement && event.target.type === "button")) {
+                event.preventDefault();
+              }
+            }}
+          >
+            <div className="sale-entry-layout">
+              <Card variant="outline"><CardBody>
+                <div className="sale-entry-top">
+                  <MySelect {...selectProps} field="client" inputId="sale-client" label="Cliente"
+                    placeholder="Buscar cliente" data={clients} isRequired />
+                  <fieldset><legend>Tipo de precio</legend>
+                    <div className="sale-segment">
+                      {[true, false].map(retail => <label key={String(retail)}>
+                        <input type="radio" name="price-mode" checked={Boolean(sale.isRetail) === retail}
+                          onChange={() => setValue("isRetail", retail, { shouldDirty: true })} />
+                        {retail ? "Minorista" : "Mayorista"}
+                      </label>)}
+                    </div>
+                  </fieldset>
+                </div>
+                <div className="sale-entry-lines">
+                  <div className="sale-entry-columns sale-entry-head" aria-hidden="true">
+                    <span>Producto</span><span>Cantidad</span><span>Subtotal</span>
+                  </div>
+                  {fields.map((field, index) => {
+                    const item = sale.saleItems?.[index];
+                    return <div key={field.id} className="sale-entry-line" onFocus={() => setExpandedIndex(index)}>
+                      <div className="sale-entry-columns">
+                        <MySelect {...selectProps} field={`saleItems.${index}.product`}
+                          inputId={getProductInputId(index)} label="Producto" placeholder="Buscar producto" data={products} isRequired
+                          onValueChange={value => {
+                            if (value !== item?.product) setValue(`saleItems.${index}.variantSelections`, []);
+                            focusElement(getQuantityInputId(index));
+                          }} />
+                        <MyInput register={register} formState={formState} field={`saleItems.${index}.quantity`}
+                          inputId={getQuantityInputId(index)} label="Cantidad" type="number" placeholder="Cantidad"
+                          onKeyDown={event => {
+                            if (event.key === "Enter" && !event.ctrlKey) {
+                              event.preventDefault();
+                              closeCurrentItem(index);
+                            }
+                          }} />
+                        <span className="sale-entry-amount">{currencyFormatter.format(lineSubtotals[index] || 0)}</span>
+                        <IconButton type="button" variant="ghost" size="sm" aria-label={`Quitar producto ${index + 1}`}
+                          isDisabled={fields.length === 1 && !item?.product}
+                          onClick={() => fields.length === 1 ? update(index, { product: "", quantity: 1, variantSelections: [] }) : handleRemoveItem(index)}
+                          icon={<DeleteIcon />} />
+                      </div>
+                      <div id={getVariantInputPrefix(index)}>
+                        {getVariantRequirements(item?.product).map(requirement => (
+                          <SaleVariantPicker key={requirement._id} requirement={requirement}
+                            lineQuantity={Number(item?.quantity || 0)} variants={assetVariants ?? []}
+                            selections={item?.variantSelections ?? []}
+                            onChange={next => setValue(`saleItems.${index}.variantSelections`, next, { shouldDirty: true })} />
+                        ))}
+                      </div>
+                    </div>;
+                  })}
+                  <Button type="button" variant="ghost" colorScheme="brand" leftIcon={<AddIcon />} onClick={handleAppendItem}>Agregar producto</Button>
+                </div>
+              </CardBody></Card>
+              <Card as="aside" variant="outline" aria-label="Resumen de la venta"><CardBody>
+                <div className="sale-entry-pair"><strong>Subtotal</strong><strong>{currencyFormatter.format(subtotal)}</strong></div>
+                <div className="sale-entry-pair sale-entry-discount">
+                  <label htmlFor="sale-discount">Descuento</label>
+                  <span><Input id="sale-discount" type="number" min={0} max={100} {...register("discount", {setValueAs: value => value === "" ? 0 : Number(value)})} /> %</span>
+                </div>
+                {formState.errors.discount && <Text color="red.400">{formState.errors.discount.message}</Text>}
+                <div className="sale-entry-payment">
+                  <MySelect {...selectProps} field="paymentMethod" inputId="sale-method" label="Método de pago"
+                    placeholder="Elegir método" data={paymentMethods} isRequired />
+                  <fieldset><legend>Canal de cobro</legend>
+                    <div className="sale-entry-channels">
+                      {Object.values(SalePaymentChannel).map(channel => {
+                        const { label, path } = getPaymentChannelConfig(channel);
+                        return <label key={channel}><input type="radio" {...register("paymentChannel")} value={channel} />
+                          <Icon viewBox="0 0 24 24" boxSize={5} fill="none" stroke="currentColor" strokeWidth={1.7} aria-hidden="true"><path d={path} /></Icon>
+                          {label}
+                        </label>;
+                      })}
+                    </div>
+                  </fieldset>
+                </div>
+                <div className="sale-entry-pair sale-entry-total"><strong>Total</strong><strong>{currencyFormatter.format(total)}</strong></div>
+                <Text mb={4} color="appMutedText">{units} {units === 1 ? "unidad" : "unidades"}</Text>
+                {sale.paymentChannel === SalePaymentChannel.CASH && <CashChange total={total} />}
+                <Stack spacing={2}><Button type="submit" colorScheme="brand">Registrar venta</Button>
+                  <Button type="button" variant="outline" onClick={onCancelOperation}>Cancelar</Button></Stack>
+              </CardBody></Card>
+            </div>
+          </form>
+        </Stack>
       )}
     </>
   );

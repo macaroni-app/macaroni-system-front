@@ -1,0 +1,16 @@
+.variant-list .variant-values {
+  color: var(--chakra-colors-appAccent);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .variant-list .variant-values {
+    grid-column: 1;
+    grid-row: 3;
+    font-size: .875rem;
+  }
+
+  .variant-list .asset-actions {
+    grid-row: 1 / 4;
+  }
+}

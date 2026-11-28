@@ -1,25 +1,8 @@
-import {
-  Grid,
-  GridItem,
-  Card,
-  CardBody,
-  Text,
-  Flex,
-  Popover,
-  PopoverTrigger,
-  Button,
-  Portal,
-  PopoverContent,
-  PopoverArrow,
-  PopoverBody,
-  VStack,
-  useDisclosure,
-  Badge,
-} from "@chakra-ui/react"
+import { useDisclosure } from "@chakra-ui/react"
 
 import { useNavigate } from "react-router-dom"
 
-import ActionMenuButton from "../common/ActionMenuButton"
+import CatalogActions from "../common/CatalogActions"
 import { useState } from "react"
 
 import { useDeleteCategory } from "../../hooks/useDeleteCategory"
@@ -31,7 +14,6 @@ import { AlertColorScheme, AlertStatus } from "../../utils/enums"
 
 import CustomModal from "../common/CustomModal"
 
-import { useCheckRole } from "../../hooks/useCheckRole"
 import ProfileBase from "../common/permissions"
 
 interface Props {
@@ -43,7 +25,6 @@ const Category = ({ category }: Props) => {
 
   const [isLoading, setIsLoading] = useState(false)
 
-  const { checkRole } = useCheckRole()
 
   const [deleteModal, setDeleteModal] = useState(false)
 
@@ -126,102 +107,16 @@ const Category = ({ category }: Props) => {
   const { isOpen, onOpen, onClose } = useDisclosure()
 
   return (
-    <GridItem colSpan={5} mb={3}>
-      <Card variant="outline">
-        <CardBody>
-          <Grid templateColumns="repeat(6, 1fr)" gap={2} alignItems="center">
-            <GridItem colSpan={5}>
-              <Flex direction="column" gap={2}>
-                <Text fontSize="xl" align="start">
-                  {category.name}
-                </Text>
-                <Badge
-                  variant="subtle"
-                  colorScheme={category?.isActive ? "green" : "red"}
-                  alignSelf={"start"}
-                >
-                  {category?.isActive ? "Activo" : "Inactivo"}
-                </Badge>
-              </Flex>
-            </GridItem>
-
-            <GridItem colSpan={1} colStart={6}>
-              <Flex direction="column" gap={2}>
-                {checkRole(ProfileBase.categories.viewActions) && (
-                  <Popover placement="bottom-start">
-                    <PopoverTrigger>
-                      <ActionMenuButton ariaLabel="Acciones de la categoría" />
-                    </PopoverTrigger>
-                    <Portal>
-                      <PopoverContent width="3xs">
-                        <PopoverArrow />
-                        <PopoverBody p={0}>
-                          <VStack spacing={1} align="stretch">
-                            {checkRole(ProfileBase.categories.edit) && (
-                              <Button
-                                onClick={() => handleEdit()}
-                                variant={"blue"}
-                                colorScheme="blue"
-                                justifyContent={"start"}
-                                size="md"
-                                _hover={{
-                                  textDecoration: "none",
-                                  color: "purple",
-                                  bg: "purple.100",
-                                }}
-                              >
-                                Editar
-                              </Button>
-                            )}
-                            {checkRole(ProfileBase.categories.deactivate) && (
-                              <Button
-                                onClick={() => {
-                                  setDeleteModal(false)
-                                  onOpen()
-                                }}
-                                variant={"blue"}
-                                colorScheme="blue"
-                                justifyContent={"start"}
-                                size="md"
-                                _hover={{
-                                  textDecoration: "none",
-                                  color: "purple",
-                                  bg: "purple.100",
-                                }}
-                              >
-                                {category.isActive ? "Desactivar" : "Activar"}
-                              </Button>
-                            )}
-                            {checkRole(ProfileBase.categories.delete) && (
-                              <Button
-                                onClick={() => {
-                                  setDeleteModal(true)
-                                  onOpen()
-                                }}
-                                variant={"blue"}
-                                colorScheme="blue"
-                                justifyContent={"start"}
-                                size="md"
-                                _hover={{
-                                  textDecoration: "none",
-                                  color: "purple",
-                                  bg: "purple.100",
-                                }}
-                              >
-                                Borrar
-                              </Button>
-                            )}
-                          </VStack>
-                        </PopoverBody>
-                      </PopoverContent>
-                    </Portal>
-                  </Popover>
-                )}
-              </Flex>
-            </GridItem>
-          </Grid>
-        </CardBody>
-      </Card>
+    <>
+      <tr>
+        <td className="asset-name">{category.name}</td>
+        <td className="asset-state" data-active={Boolean(category.isActive)}>{category.isActive ? "Activo" : "Inactivo"}</td>
+        <CatalogActions name={category.name} entity="categoría" permissions={ProfileBase.categories}
+          onEdit={handleEdit}
+          active={category.isActive}
+          onToggle={() => { setDeleteModal(false); onOpen() }}
+          onDelete={() => { setDeleteModal(true); onOpen() }} />
+      </tr>
       <CustomModal
         deleteModal={deleteModal}
         handleChangeIsActive={handleChangeIsActive}
@@ -233,7 +128,7 @@ const Category = ({ category }: Props) => {
         modelName={"categoria"}
         key={category._id}
       />
-    </GridItem>
+    </>
   )
 }
 

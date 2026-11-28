@@ -1,27 +1,9 @@
-import {
-  Badge,
-  Button,
-  Card,
-  CardBody,
-  Flex,
-  Grid,
-  GridItem,
-  Popover,
-  PopoverArrow,
-  PopoverBody,
-  PopoverContent,
-  PopoverTrigger,
-  Portal,
-  Text,
-  VStack,
-  useDisclosure,
-} from "@chakra-ui/react"
-import ActionMenuButton from "../common/ActionMenuButton"
+import { useDisclosure } from "@chakra-ui/react"
+import CatalogActions from "../common/CatalogActions"
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import CustomModal from "../common/CustomModal"
 import ProfileBase from "../common/permissions"
-import { useCheckRole } from "../../hooks/useCheckRole"
 import { useDeleteVariantAttribute } from "../../hooks/useDeleteVariantAttribute"
 import { useChangeIsActiveVariantAttribute } from "../../hooks/useChangeIsActiveVariantAttribute"
 import { useMessage } from "../../hooks/useMessage"
@@ -34,7 +16,6 @@ interface Props {
 
 const VariantAttribute = ({ variantAttribute }: Props) => {
   const navigate = useNavigate()
-  const { checkRole } = useCheckRole()
   const { deleteVariantAttribute } = useDeleteVariantAttribute()
   const { changeIsActiveVariantAttribute } = useChangeIsActiveVariantAttribute()
   const { showMessage } = useMessage()
@@ -84,84 +65,16 @@ const VariantAttribute = ({ variantAttribute }: Props) => {
   }
 
   return (
-    <GridItem colSpan={5} mb={3}>
-      <Card variant="outline">
-        <CardBody>
-          <Grid templateColumns="repeat(6, 1fr)" gap={2} alignItems="center">
-            <GridItem colSpan={5}>
-              <Flex direction="column" gap={2}>
-                <Text fontSize="xl" align="start">
-                  {variantAttribute.name}
-                </Text>
-                <Badge
-                  variant="subtle"
-                  colorScheme={variantAttribute?.isActive ? "green" : "red"}
-                  alignSelf={"start"}
-                >
-                  {variantAttribute?.isActive ? "Activo" : "Inactivo"}
-                </Badge>
-              </Flex>
-            </GridItem>
-            <GridItem colSpan={1} colStart={6} justifySelf="end">
-              {checkRole(ProfileBase.variantAttributes.viewActions) && (
-                <Popover placement="bottom-start">
-                  <PopoverTrigger>
-                    <ActionMenuButton ariaLabel="Acciones del atributo de variante" />
-                  </PopoverTrigger>
-                  <Portal>
-                    <PopoverContent width="3xs">
-                      <PopoverArrow />
-                      <PopoverBody p={0}>
-                        <VStack spacing={1} align="stretch">
-                          {checkRole(ProfileBase.variantAttributes.edit) && (
-                            <Button
-                              onClick={handleEdit}
-                              variant={"blue"}
-                              colorScheme="blue"
-                              justifyContent={"start"}
-                              _hover={{ color: "purple", bg: "purple.100" }}
-                            >
-                              Editar
-                            </Button>
-                          )}
-                          {checkRole(ProfileBase.variantAttributes.deactivate) && (
-                            <Button
-                              onClick={() => {
-                                setDeleteModal(false)
-                                onOpen()
-                              }}
-                              variant={"blue"}
-                              colorScheme="blue"
-                              justifyContent={"start"}
-                              _hover={{ color: "purple", bg: "purple.100" }}
-                            >
-                              {variantAttribute.isActive ? "Desactivar" : "Activar"}
-                            </Button>
-                          )}
-                          {checkRole(ProfileBase.variantAttributes.delete) && (
-                            <Button
-                              onClick={() => {
-                                setDeleteModal(true)
-                                onOpen()
-                              }}
-                              variant={"blue"}
-                              colorScheme="blue"
-                              justifyContent={"start"}
-                              _hover={{ color: "purple", bg: "purple.100" }}
-                            >
-                              Borrar
-                            </Button>
-                          )}
-                        </VStack>
-                      </PopoverBody>
-                    </PopoverContent>
-                  </Portal>
-                </Popover>
-              )}
-            </GridItem>
-          </Grid>
-        </CardBody>
-      </Card>
+    <>
+      <tr>
+        <td className="asset-name">{variantAttribute.name}</td>
+        <td className="asset-state" data-active={Boolean(variantAttribute.isActive)}>{variantAttribute.isActive ? "Activo" : "Inactivo"}</td>
+        <CatalogActions name={variantAttribute.name} entity="atributo" permissions={ProfileBase.variantAttributes}
+          onEdit={handleEdit}
+          active={variantAttribute.isActive}
+          onToggle={() => { setDeleteModal(false); onOpen() }}
+          onDelete={() => { setDeleteModal(true); onOpen() }} />
+      </tr>
       <CustomModal
         deleteModal={deleteModal}
         handleChangeIsActive={handleChangeIsActive}
@@ -173,7 +86,7 @@ const VariantAttribute = ({ variantAttribute }: Props) => {
         modelName={"atributo de variante"}
         key={variantAttribute._id}
       />
-    </GridItem>
+    </>
   )
 }
 

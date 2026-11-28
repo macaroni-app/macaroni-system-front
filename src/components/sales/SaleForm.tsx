@@ -1,3 +1,4 @@
+import { getLineSubtotal, applySaleDiscount } from "./saleAmounts";
 import { useState } from "react";
 
 import { SubmitHandler } from "react-hook-form";
@@ -10,7 +11,6 @@ import {
   ISaleLessRelated,
   ISaleFullRelated,
   SaleStatus,
-  ISaleItemOmitSale,
 } from "./types";
 import {
   IProductFullRelated,
@@ -111,55 +111,9 @@ const SaleForm = () => {
   });
 
   const getTotalSale = (sale: ISaleLessRelated) => {
-    let productIds = sale?.saleItems?.map((saleItem) => saleItem.product);
-
-    let productWithSalePrice: IProductFullRelated[] = [];
-
-    productIds?.forEach((productId) =>
-      products?.forEach((product) => {
-        if (product._id === productId) {
-          productWithSalePrice.push(product);
-        }
-      }),
-    );
-
-    let productWithQuantity: ISaleItemOmitSale[] = [];
-
-    productWithSalePrice.forEach((product) => {
-      sale.saleItems?.forEach((saleItem) => {
-        if (product._id === saleItem.product) {
-          productWithQuantity.push({
-            product,
-            quantity: saleItem.quantity,
-          });
-        }
-      });
-    });
-
-    const totalSale =
-      productWithQuantity
-        .map((productWithQ) => {
-          if (
-            productWithQ.product?.retailsalePrice !== undefined &&
-            productWithQ.quantity !== undefined
-          ) {
-            const price = sale.isRetail
-              ? Number(productWithQ.product.retailsalePrice)
-              : Number(productWithQ.product.wholesalePrice);
-            return price * Number(productWithQ.quantity);
-          }
-          return 0;
-        })
-        .reduce((acc, current) => acc + (current ?? 0), 0) ?? 0;
-
-    const discount =
-      sale?.discount !== undefined && !isNaN(sale?.discount)
-        ? sale.discount / 100
-        : 0;
-
-    const totalSaleWithDiscount = totalSale - totalSale * discount;
-
-    return totalSaleWithDiscount;
+    const subtotal = (sale.saleItems ?? []).reduce((sum, item) =>
+      sum + getLineSubtotal(productsById.get(String(item.product)), item.quantity, sale.isRetail), 0);
+    return applySaleDiscount(subtotal, sale.discount);
   };
 
   const normalizeVariantSelections = (
@@ -457,19 +411,8 @@ const SaleForm = () => {
             const prod = productsById.get(String(saleItem.product));
             if (!prod) return null;
 
-            const qty = Number(saleItem.quantity ?? 0);
-            const price = normalizedSale.isRetail
-              ? prod.retailsalePrice
-              : prod.wholesalePrice;
-            const subTotal = qty * Number(price ?? 0);
-
-            const discount =
-              normalizedSale?.discount !== undefined &&
-              !isNaN(normalizedSale?.discount)
-                ? normalizedSale.discount / 100
-                : 0;
-
-            const subTotalWithDiscount = subTotal - subTotal * discount;
+            const subTotalWithDiscount = applySaleDiscount(
+              getLineSubtotal(prod, saleItem.quantity, normalizedSale.isRetail), normalizedSale.discount);
 
             return {
               ...saleItem,

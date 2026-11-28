@@ -1,12 +1,7 @@
-import { ChevronDownIcon } from "@chakra-ui/icons"
+const money = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 2, minimumFractionDigits: 0 })
 import {
   Badge,
   Button,
-  Card,
-  CardBody,
-  Flex,
-  Grid,
-  GridItem,
   Modal,
   ModalBody,
   ModalCloseButton,
@@ -14,19 +9,19 @@ import {
   ModalFooter,
   ModalHeader,
   ModalOverlay,
-  Popover,
-  PopoverArrow,
-  PopoverBody,
-  PopoverContent,
-  PopoverTrigger,
+  Menu,
+  MenuButton,
+  MenuList,
+  MenuItem,
+  MenuDivider,
+  useColorModeValue,
   Portal,
   Select,
-  Spacer,
   Text,
-  useColorModeValue,
   useDisclosure,
 } from "@chakra-ui/react"
-import { AxiosError } from "axios"
+import { CheckIcon, EditIcon, NotAllowedIcon, RepeatIcon, ViewIcon } from "@chakra-ui/icons"
+import ActionMenuButton from "../common/ActionMenuButton"
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { useCancelOrderRequest } from "../../hooks/useCancelOrderRequest"
@@ -37,7 +32,7 @@ import { useCheckRole } from "../../hooks/useCheckRole"
 import { AlertColorScheme, AlertStatus } from "../../utils/enums"
 import { ORDER_REQUEST_CANCELLED, ORDER_REQUEST_CONFIRMED, ORDER_REQUEST_CONVERTED, SOMETHING_WENT_WRONG_MESSAGE } from "../../utils/constants"
 import ProfileBase from "../common/permissions"
-import { getApiErrorMessage, getOrderRequestPaymentStatusColorScheme, getOrderRequestPaymentStatusLabel, getOrderRequestStatusColorScheme, getOrderRequestStatusLabel } from "./helpers"
+import { getApiErrorMessage, getOrderRequestPaymentStatusLabel, getOrderRequestStatusColorScheme, getOrderRequestStatusLabel } from "./helpers"
 import { IConvertOrderRequestPayload, IOrderRequestFullRelated, OrderRequestStatus } from "./types"
 import { SalePaymentChannel } from "../sales/types"
 
@@ -53,12 +48,10 @@ const OrderRequest = ({ orderRequest }: Props) => {
     { value: SalePaymentChannel.CARD, label: "Tarjeta" },
   ]
   const navigate = useNavigate()
-  const popover = useDisclosure()
+  const dangerColor = useColorModeValue("red.600", "red.300")
   const convertModal = useDisclosure()
   const [isLoading, setIsLoading] = useState(false)
   const [paymentChannel, setPaymentChannel] = useState<SalePaymentChannel>(SalePaymentChannel.CASH)
-  const secondaryTextColor = useColorModeValue("gray.600", "gray.300")
-  const valueTextColor = useColorModeValue("gray.700", "gray.100")
 
   const { showMessage } = useMessage()
   const { checkRole } = useCheckRole()
@@ -93,7 +86,6 @@ const OrderRequest = ({ orderRequest }: Props) => {
         AlertStatus.Success,
         AlertColorScheme.Green,
       )
-      popover.onClose()
     } catch (error: unknown) {
       showMessage(
         getApiErrorMessage(error, SOMETHING_WENT_WRONG_MESSAGE),
@@ -115,7 +107,6 @@ const OrderRequest = ({ orderRequest }: Props) => {
         AlertStatus.Success,
         AlertColorScheme.Red,
       )
-      popover.onClose()
     } catch (error: unknown) {
       showMessage(
         getApiErrorMessage(error, SOMETHING_WENT_WRONG_MESSAGE),
@@ -146,7 +137,6 @@ const OrderRequest = ({ orderRequest }: Props) => {
         AlertColorScheme.Green,
       )
       convertModal.onClose()
-      popover.onClose()
 
       const convertedSale = response?.data?.convertedSale
       if (convertedSale !== undefined) {
@@ -168,125 +158,48 @@ const OrderRequest = ({ orderRequest }: Props) => {
 
   return (
     <>
-      <Card variant="outline" mb={3}>
-        <CardBody>
-          <Grid templateColumns="repeat(12, 1fr)" gap={3}>
-            <GridItem colSpan={{ base: 12, md: 8 }}>
-              <Flex direction="column" gap={2}>
-                <Flex gap={2} alignItems="center" flexWrap="wrap">
-                  <Text as="b">{orderRequest.client?.name}</Text>
-                  <Badge
-                    colorScheme={getOrderRequestStatusColorScheme(orderRequest.status as OrderRequestStatus)}
-                    display="inline-flex"
-                    alignItems="center"
-                    justifyContent="center"
-                    minH="24px"
-                    px={2}
-                    py={0}
-                    lineHeight={1}
-                    textAlign="center"
-                  >
-                    {getOrderRequestStatusLabel(orderRequest.status as OrderRequestStatus)}
-                  </Badge>
-                </Flex>
-                <Text color={secondaryTextColor}>
-                  Nro. de pedido:{" "}
-                  <Text as="span" color={valueTextColor} fontWeight="medium">
-                    {orderRequest.orderCode ?? "-"}
-                  </Text>
-                </Text>
-                <Text color={secondaryTextColor}>
-                  Fecha:{" "}
-                  <Text as="span" color={valueTextColor} fontWeight="medium">
-                    {orderRequestCreatedDatetime}
-                  </Text>
-                </Text>
-                <Text color={secondaryTextColor}>
-                  Items:{" "}
-                  <Text as="span" color={valueTextColor} fontWeight="medium">
-                    {orderRequest.items?.length ?? 0}
-                  </Text>
-                </Text>
-                <Flex gap={2} alignItems="center" flexWrap="wrap">
-                  <Text color={secondaryTextColor}>
-                    Pagado:{" "}
-                    <Text as="span" color={valueTextColor} fontWeight="medium">
-                      {new Intl.NumberFormat("en-US", {
-                      style: "currency",
-                      minimumFractionDigits: 2,
-                      currency: "ARS",
-                    }).format(Number(orderRequest.paidAmount ?? 0))}
-                    </Text>
-                  </Text>
-                  <Badge
-                    colorScheme={getOrderRequestPaymentStatusColorScheme(orderRequest.paymentStatus)}
-                    display="inline-flex"
-                    alignItems="center"
-                    justifyContent="center"
-                    minH="24px"
-                    px={2}
-                    py={0}
-                    lineHeight={1}
-                    textAlign="center"
-                  >
-                    {getOrderRequestPaymentStatusLabel(orderRequest.paymentStatus)}
-                  </Badge>
-                </Flex>
-              </Flex>
-            </GridItem>
-            <GridItem colSpan={{ base: 12, md: 4 }}>
-              <Flex direction="column" alignItems={{ base: "flex-start", md: "flex-end" }} gap={2}>
-                <Text as="b">
-                  {new Intl.NumberFormat("en-US", {
-                    style: "currency",
-                    minimumFractionDigits: 2,
-                    currency: "ARS",
-                  }).format(Number(orderRequest.total ?? 0))}
-                </Text>
-                <Popover isOpen={popover.isOpen} onOpen={popover.onOpen} onClose={popover.onClose}>
-                  <PopoverTrigger>
-                    <Button rightIcon={<ChevronDownIcon />} isLoading={isLoading}>
-                      Acciones
-                    </Button>
-                  </PopoverTrigger>
-                  <Portal>
-                    <PopoverContent>
-                      <PopoverArrow />
-                      <PopoverBody display="flex" flexDirection="column" gap={2}>
-                        <Button variant="ghost" onClick={() => navigate(`/orderRequests/${orderRequest._id}/details`)}>
-                          Ver detalle
-                        </Button>
-                        {canEdit && (
-                          <Button variant="ghost" onClick={() => navigate(`/orderRequests/${orderRequest._id}/edit`)}>
-                            Editar
-                          </Button>
-                        )}
-                        {orderRequest.status === OrderRequestStatus.DRAFT && (
-                          <Button variant="ghost" onClick={handleConfirm} isLoading={isLoading}>
-                            Confirmar
-                          </Button>
-                        )}
-                        {orderRequest.status === OrderRequestStatus.CONFIRMED && Number(orderRequest.pendingAmount ?? 0) === 0 && (
-                          <Button variant="ghost" onClick={() => convertModal.onOpen()}>
-                            Convertir a venta
-                          </Button>
-                        )}
-                        {checkRole(ProfileBase.orderRequests.cancel) &&
-                          [OrderRequestStatus.DRAFT, OrderRequestStatus.CONFIRMED].includes(orderRequest.status as OrderRequestStatus) && (
-                          <Button variant="ghost" colorScheme="red" onClick={handleCancel} isLoading={isLoading}>
-                            Cancelar
-                          </Button>
-                        )}
-                      </PopoverBody>
-                    </PopoverContent>
-                  </Portal>
-                </Popover>
-              </Flex>
-            </GridItem>
-          </Grid>
-        </CardBody>
-      </Card>
-
+      <article className="order-row record">
+        <strong>#{orderRequest.orderCode ?? "—"}<small>{orderRequestCreatedDatetime}</small></strong>
+        <span>{orderRequest.client?.name}</span>
+        <span><Badge colorScheme={getOrderRequestStatusColorScheme(orderRequest.status as OrderRequestStatus)}>{getOrderRequestStatusLabel(orderRequest.status as OrderRequestStatus)}</Badge></span>
+        <span><small>Total</small>{money.format(Number(orderRequest.total ?? 0))}</span>
+        <span title={getOrderRequestPaymentStatusLabel(orderRequest.paymentStatus)}><small>Cobrado</small>{money.format(Number(orderRequest.paidAmount ?? 0))}</span>
+        <span><small>Saldo</small>{money.format(Number(orderRequest.pendingAmount ?? Math.max(0, Number(orderRequest.total ?? 0) - Number(orderRequest.paidAmount ?? 0))))}</span>
+        <div className="record-actions">
+          <Menu placement="bottom-end" isLazy>
+            <MenuButton as={ActionMenuButton} aria-label="Acciones del pedido" boxSize="38px"
+              bg="appAccentSoft" color="appAccent" borderColor="appBorder" isLoading={isLoading}
+              _hover={{ borderColor: "appAccent" }} _expanded={{ borderColor: "appAccent" }} />
+            <Portal>
+              <MenuList minW="12rem" p={1.5} bg="appSurfaceAlt" borderColor="appBorder"
+                borderRadius="xl" boxShadow="xl"
+                sx={{ "& [role=menuitem]": { bg: "transparent", borderRadius: "md", minH: "40px", fontWeight: 500 },
+                  "& [role=menuitem]:is(:hover,:focus)": { bg: "appAccentSoft" } }}>
+                <MenuItem icon={<ViewIcon />} onClick={() => navigate(`/orderRequests/${orderRequest._id}/details`)}>
+                  Ver detalle
+                </MenuItem>
+                {canEdit && (
+                  <MenuItem icon={<EditIcon />} onClick={() => navigate(`/orderRequests/${orderRequest._id}/edit`)}>
+                    Editar pedido
+                  </MenuItem>
+                )}
+                {orderRequest.status === OrderRequestStatus.DRAFT && (
+                  <MenuItem icon={<CheckIcon />} onClick={handleConfirm}>Confirmar pedido</MenuItem>
+                )}
+                {orderRequest.status === OrderRequestStatus.CONFIRMED && Number(orderRequest.pendingAmount ?? 0) === 0 && (
+                  <MenuItem icon={<RepeatIcon />} onClick={convertModal.onOpen}>Convertir a venta</MenuItem>
+                )}
+                {checkRole(ProfileBase.orderRequests.cancel) && canEdit && (
+                  <>
+                    <MenuDivider my={1} borderColor="appBorder" />
+                    <MenuItem icon={<NotAllowedIcon />} color={dangerColor} onClick={handleCancel}>Cancelar pedido</MenuItem>
+                  </>
+                )}
+              </MenuList>
+            </Portal>
+          </Menu>
+        </div>
+      </article>
       <Modal isOpen={convertModal.isOpen} onClose={convertModal.onClose}>
         <ModalOverlay />
         <ModalContent>

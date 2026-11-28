@@ -1,0 +1,261 @@
+.workspace {
+  --surface: var(--chakra-colors-appSurface);
+  --line: var(--chakra-colors-appBorder);
+  --muted: var(--chakra-colors-appMutedText);
+  color: var(--chakra-colors-appText);
+}
+.workspace h1.chakra-heading {font-size:clamp(2.2rem,3.7vw,3.6rem);font-weight:800;line-height:1.1;letter-spacing:-.045em}
+.workspace .page-heading {flex-direction:row;align-items:center;flex-wrap:wrap;margin:24px 0 20px;gap:12px}
+.page-heading .chakra-badge[data-visible-count] {text-transform:none;white-space:normal}
+.page-heading .chakra-badge:not([data-visible-count]) {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.heading-tools,.dashboard-tools,.list-toolbar,.list-toolbar form,.inventory-tabs {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.workspace .chakra-card {border-color:var(--line);box-shadow:0 2px 8px rgb(70 40 60 / 3%)}
+.app-masthead nav button {font-weight:500;min-height:44px;justify-content:flex-start}
+.workspace .chakra-button[class]:is(.page-actions button,.dashboard-tools a,aside button[type=submit]) {background:var(--chakra-colors-appAccent);color:var(--chakra-colors-appOnAccent)}
+.app-masthead .mobile-nav {border-radius:0;border:0;border-top:1px solid var(--chakra-colors-appBorder);box-shadow:none;padding-top:2px;padding-bottom:max(2px,env(safe-area-inset-bottom));backdrop-filter:blur(10px)}
+.mobile-nav button.chakra-button {height:52px;border-radius:10px}
+.workspace .period-label {padding:8px 12px;border:1px solid var(--line);border-radius:8px;font-size:.94rem}
+.period-label::first-letter {text-transform:uppercase}
+.daily-chart {height:clamp(230px,22vw,350px)}
+.payment-ring {height:clamp(170px,17vw,255px);position:relative;margin-bottom:16px}
+.payment-ring span {position:absolute;inset:0;display:grid;align-content:center;justify-items:center;pointer-events:none;font-size:clamp(14px,1.4vw,23px);font-weight:750}
+.payment-ring small,.record small {display:block;font-size:.78em;font-weight:450;color:var(--muted)}
+.ranking {width:100%;border-collapse:collapse}
+.ranking th,.ranking td {padding:10px 12px;text-align:right;border-bottom:1px solid var(--line)}
+.ranking :is(td,th):first-child {text-align:left}
+.ranking th,.row-labels {background:var(--chakra-colors-appSurfaceAlt);font-weight:650}
+.report-range,.stock-summary {margin:10px 0;color:var(--muted);font-size:.86rem}
+.workspace summary {cursor:pointer}
+.workspace .list-title {font-weight:750;font-size:1.35rem;margin:10px 0}
+.workspace .list-toolbar {margin:12px 0 16px}
+.list-toolbar input,.list-toolbar select {background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 12px;height:40px;max-width:100%}
+.list-toolbar input {width:min(400px,100%)}
+.inventory-tabs {border-bottom:1px solid var(--line)}
+.inventory-tabs strong {border-bottom:3px solid var(--chakra-colors-appAccent);padding:10px;color:var(--chakra-colors-appAccent)}
+.sales-metrics {background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.sales-metrics .chakra-card {border:0;border-radius:0;box-shadow:none}
+.sales-metrics > div + div {border-inline-start:1px solid var(--line)}
+.workspace .record-list {background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+.record,.row-labels {display:grid;align-items:center;gap:12px;padding:11px 10px;min-width:0}
+.record {border-bottom:1px solid var(--line)}
+.record > * {min-width:0;overflow-wrap:anywhere}
+.record .chakra-badge {justify-self:start;text-transform:none;white-space:normal}
+.record-actions {justify-self:end}
+.record-list .row-labels {border-radius:6px;font-size:.85rem}
+.sale-row {grid-template-columns:1.15fr 1.35fr 1fr .75fr 1fr 44px}
+.sale-channel {display:inline-flex;align-items:center;gap:8px}
+.sale-channel svg {flex:none;color:var(--muted)}
+.product-row {grid-template-columns:minmax(0,1.6fr) minmax(0,1.35fr) repeat(3,minmax(0,1fr)) 38px}
+.product-badges {display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
+.client-row {grid-template-columns:1.5fr 1fr 1.2fr .6fr 38px}
+.order-row {grid-template-columns:1.15fr 1.3fr 1fr repeat(3,minmax(0,1fr)) 40px}
+.inventory-row {grid-template-columns:1.5fr 1fr repeat(3,minmax(0,.75fr)) 38px}
+.record > span > small,.sale-row > strong > small {display:none}
+.identity {display:flex;align-items:center;gap:12px}
+.avatar,.catalog-mark {display:inline-grid;place-items:center;flex:none;width:36px;height:36px;font-size:.95rem;font-weight:700;background:var(--chakra-colors-appAccentSoft);color:var(--chakra-colors-appAccent);border-radius:50%}
+.catalog-mark {border-radius:9px;background:#f3ece6;color:#695641}
+.extra-data {color:var(--muted);font-size:.8em}
+.checkout-total {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;background:var(--chakra-colors-appSurfaceAlt);border-radius:8px}
+.summary-fields {display:grid;gap:10px}
+.summary-fields .chakra-form__label {font-size:.9rem}
+.summary-fields > .chakra-grid {display:block}
+.summary-fields .chakra-form-control {margin-bottom:8px}
+@media(min-width:62em) {
+  .app-masthead > div:first-child {margin:14px 8px 42px}
+  .app-masthead > div:first-child p {font-size:clamp(22px,1.85vw,29px)}
+  .app-masthead nav {gap:9px}
+  .app-masthead nav button {font-size:1.06rem}
+  .workspace .chakra-stat__number,.workspace .chakra-card b {font-variant-numeric:tabular-nums}
+  .workspace .sales-metrics b,.workspace main > div > div:first-child + div .chakra-card b {font-size:clamp(24px,2.45vw,40px)}
+}
+@media(max-width:47.99em) {
+  .app-masthead {padding:5px 14px!important}
+  .workspace {padding-inline:12px!important}
+  .workspace .page-heading {margin:14px 0 12px;gap:8px}
+  .workspace h1.chakra-heading {font-size:1.85rem}
+  .workspace .dashboard-tools {width:100%;justify-content:space-between;gap:6px}
+  .workspace .chakra-card__body,.workspace .chakra-card__header {padding:12px}
+  .workspace .chakra-card__header + .chakra-card__body {padding-top:0}
+  .workspace .sales-metrics .chakra-card__body {padding:9px}
+  .workspace .sales-metrics b {font-size:clamp(.95rem,4vw,1.25rem)}
+  .heading-tools:has(>button) {flex-wrap:wrap}
+  .daily-chart {height:178px}
+  .payment-mix {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:12px}
+  .payment-ring {height:140px;margin:0}
+  .payment-ring span {font-size:13px}
+  .record-list .row-labels {display:none}
+  .workspace .record-list {border:0;background:transparent;padding:0}
+  .record {background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:7px;gap:5px 10px;position:relative;font-size:.9rem}
+  .record > span > small,.sale-row > strong > small {display:block}
+  .sale-row {grid-template-columns:minmax(0,1.4fr) auto minmax(0,1fr);grid-template-areas:"name state amount" "date state amount" "channel channel action"}
+  .sale-row > :nth-child(1) {grid-area:date}.sale-row > :nth-child(2) {grid-area:name}.sale-row > :nth-child(3) {grid-area:channel}.sale-row > :nth-child(4) {grid-area:state}.sale-row > :nth-child(5) {grid-area:amount;border-left:1px solid var(--line);padding-left:9px}.sale-row .record-actions {grid-area:action}
+  .order-row {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .order-row > :is(:nth-child(1),:nth-child(2),:nth-child(3)) {grid-column:1/-1}
+  .order-row > :nth-child(1) small {display:inline;margin-left:.6em}
+  .order-row > span:has(small) {padding-top:8px;border-top:1px solid var(--line)}
+  .order-row .record-actions,.product-row .record-actions,.inventory-row .record-actions,.client-row .record-actions {position:absolute;top:8px;right:8px}
+  .product-row,.inventory-row {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .product-row .identity,.inventory-row .identity {grid-column:1/-1;padding-right:44px}
+  .product-row > :nth-child(2),.inventory-row > :nth-child(2) {grid-column:1/-1}
+  .client-row {grid-template-columns:1fr;padding-left:58px;padding-right:45px;margin:0;border-radius:0;border-width:0 0 1px}
+  .client-row .avatar {position:absolute;left:10px;top:14px}
+  .list-toolbar form {display:grid;width:100%;grid-template-columns:auto minmax(0,1fr) auto;gap:4px}
+  .list-toolbar select {padding-inline:4px}
+  .list-toolbar input {width:100%}
+  .record-actions .chakra-button {height:38px;min-width:38px;font-size:.85rem}
+}
+
+.summary-fields {display:flex;flex-direction:column}
+.summary-fields .chakra-form__label,.price-mode legend,.pay-options legend {font-weight:650;margin-bottom:6px}
+.price-mode label,.pay-options label {display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid var(--line);border-radius:5px;cursor:pointer}
+.price-mode input,.pay-options input {accent-color:var(--chakra-colors-appAccent)}
+.price-mode label:has(:checked),.pay-options label:has(:checked) {background:var(--chakra-colors-appAccentSoft);color:var(--chakra-colors-appAccent)}
+.pay-options label {display:flex;margin-bottom:4px}
+.workspace .entry-panel .chakra-card__body > :last-child {margin-bottom:0}
+.app-masthead .mobile-nav button[aria-label="Crear nueva venta"] > div {height:38px;width:38px;border-radius:12px;background:#7818ca}
+@media(max-width:47.99em) {
+  .workspace .page-heading:has(.heading-tools > :is(button, .period-filter)) {display:grid;grid-template-columns:minmax(0,1fr) auto}
+  .page-heading:has(.heading-tools > :is(button, .period-filter)) .heading-tools {display:contents}
+  .page-heading:has(.heading-tools > :is(button, .period-filter)) .heading-tools > :is(button, .period-filter) {grid-column:1/-1;grid-row:2}
+  .page-heading:has(.heading-tools > :is(button, .period-filter)) .page-actions {grid-column:2;grid-row:1}
+  .workspace .entry-panel .chakra-card__body {padding:10px 14px}
+  .workspace .entry-panel .chakra-grid {margin-bottom:7px;gap:8px}
+}
+
+[data-theme="dark"] .app-masthead {
+  background:linear-gradient(165deg,#25202e 0%,#19181f 46%,#16161c 100%);
+  border-inline-end:1px solid var(--chakra-colors-appBorder);
+}
+[data-theme="dark"] .app-masthead nav button[aria-current="page"] {
+  background:var(--chakra-colors-appAccentSoft);
+  box-shadow:inset 3px 0 var(--chakra-colors-appAccent);
+  color:var(--chakra-colors-appAccent);
+}
+[data-theme="dark"] .workspace .chakra-card {
+  background:var(--chakra-colors-appSurface);
+  box-shadow:0 2px 10px rgb(0 0 0 / 12%);
+}
+[data-theme="dark"] .workspace .catalog-mark {
+  color:#e6c7ab;
+  background:#342d2a;
+}
+[data-theme="dark"] .workspace .record:hover {background:var(--chakra-colors-appSurfaceAlt)}
+[data-theme="dark"] .workspace .checkout-total {background:var(--chakra-colors-appAccentSoft)}
+[data-theme="dark"] .workspace :focus-visible {outline:2px solid var(--chakra-colors-appAccent);outline-offset:2px}
+[data-theme="dark"] .app-masthead .mobile-nav button[aria-label="Crear nueva venta"] > div {
+  color:var(--chakra-colors-appOnAccent);
+  background:var(--chakra-colors-appAccent);
+  box-shadow:none;
+}
+
+/* Use the same numeric alignment in each record and its column header. */
+@media (min-width: 48em) {
+  .order-row > :nth-child(n+4):nth-child(-n+6),
+  .product-row > :nth-child(n+3):nth-child(-n+5),
+  .inventory-row > :nth-child(n+3):nth-child(-n+5),
+  .sale-row > :nth-child(5) {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+}
+.workspace .record:focus-within {background:var(--chakra-colors-appSurfaceAlt)}
+.workspace .list-toolbar :is(select,input):focus-visible,
+.workspace summary:focus-visible,
+.app-masthead button:focus-visible {
+  outline:2px solid var(--chakra-colors-appAccent);
+  outline-offset:2px;
+}
+.shortcut {
+  margin-inline-start:8px;
+  border:1px solid currentColor;
+  border-radius:4px;
+  padding:2px 4px;
+  font:600 .68rem/1 system-ui,sans-serif;
+}
+.checkout-total {flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.checkout-total > :last-child {margin-inline-start:auto;overflow-wrap:anywhere}
+.workspace .period-label {font-variant-numeric:tabular-nums}
+.workspace .record-actions .chakra-button {border-radius:9px}
+@media (max-width:47.99em) {
+  .shortcut {display:none}
+  .order-row > strong {padding-inline-end:44px}
+  .workspace summary {padding-block:4px}
+  .workspace .list-toolbar form > input {min-width:0}
+  .workspace .payment-ring span {font-variant-numeric:tabular-nums}
+}
+@media (prefers-reduced-motion:reduce) {
+  .workspace *, .app-masthead * {scroll-behavior:auto;transition-duration:0s}
+}
+
+@media (max-width:47.99em) {
+  .workspace table.stock-overview {width:100%;table-layout:fixed}
+  .workspace .stock-overview :is(td,th) {
+    padding:8px 4px;
+    white-space:normal;
+    overflow-wrap:anywhere;
+    font-variant-numeric:tabular-nums;
+  }
+  .workspace .stock-overview th {font-size:.72rem;letter-spacing:normal;text-transform:none}
+  .workspace .stock-overview th:first-child {width:32%}
+}
+
+.nav-section summary {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-height:44px;
+  padding:6px 12px;
+  border-radius:8px;
+  font-weight:600;
+  list-style:none;
+  cursor:pointer;
+}
+.nav-section summary::-webkit-details-marker {display:none}
+.nav-section summary > svg:last-child {margin-inline-start:auto}
+.nav-section[open] > summary > svg:last-child {transform:rotate(180deg)}
+.nav-section summary:hover, .nav-section .nav-links button:hover {background:rgb(128 111 152 / 15%)}
+.nav-section summary:focus-visible, .nav-links button:focus-visible {outline:2px solid #bd97ee;outline-offset:-2px}
+.nav-links {margin:2px 8px 6px 22px;padding-inline-start:8px;border-inline-start:1px solid rgb(148 131 164 / 45%)}
+.nav-section .nav-links button {
+  display:block;width:100%;min-height:40px;padding:6px 9px;border-radius:6px;
+  text-align:start;font-size:.92rem;color:inherit;
+}
+.nav-links button[aria-current="page"] {background:var(--chakra-colors-appAccentSoft);color:var(--chakra-colors-appAccent)}
+.nav-account {flex-shrink:0;border-top:1px solid rgb(148 131 164 / 35%);padding-top:8px}
+.account-initials {display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#45324f;color:#ecd5ff;font-size:.76rem}
+
+.order-entry {display:grid;grid-template-columns:minmax(0,1.74fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:16px}
+.order-entry > * {min-width:0}
+.order-entry-head {display:grid;gap:18px}
+.order-entry-head legend {margin-bottom:8px}
+.order-entry-head .price-mode label {margin:0 6px 4px 0;gap:10px;padding:8px 14px}
+.order-entry-head .price-mode label:has(:checked) {border-color:var(--chakra-colors-appAccent)}
+.order-line {display:grid;align-items:center;gap:12px;grid-template-columns:minmax(0,1fr) 5.25rem minmax(5rem,auto) 34px}
+.order-line-head {font-weight:650;padding-bottom:10px}
+.order-line-group {border-block:1px solid var(--line);padding:12px 0}
+.order-line-group + .order-line-group {border-top:0}
+.order-line-subtotal,.order-line-head > :nth-child(3) {text-align:right;font-variant-numeric:tabular-nums}
+.order-line-subtotal small {display:none}
+.order-summary {grid-column:2;grid-row:1/3}
+.order-summary > .chakra-card__body {display:flex;flex-direction:column;gap:10px}
+.order-summary-row {display:flex;align-items:center;justify-content:space-between;gap:8px;font-variant-numeric:tabular-nums}
+.order-summary .order-discount {display:flex}
+.order-discount label {margin:0}
+.order-discount input {width:38%;text-align:end}
+.order-entry-total {background:var(--chakra-colors-appAccentSoft);border-radius:8px;padding:10px 12px;font-size:1.25rem;font-weight:700}
+.order-payment,.order-payment-balances {border-top:1px solid var(--line);margin-top:6px;padding-top:14px}
+.order-payment-balances {display:grid;gap:8px}
+.order-summary-actions {display:flex;gap:10px;margin-top:auto;padding-top:12px}
+.order-summary-actions button {flex:1}
+.order-summary-actions button[type=submit] {flex:1.6}
+@media(min-width:48em) {
+  .order-line .chakra-form__label {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+}
+@media(max-width:47.99em) {
+  .order-entry {grid-template-columns:minmax(0,1fr);grid-template-rows:auto}
+  .order-summary {grid-column:auto;grid-row:auto}
+  .order-line {grid-template-columns:minmax(0,1fr) minmax(0,1fr) 36px;gap:8px}
+  .order-line-head {display:none}
+  .order-line > :first-child {grid-column:1/-1}
+  .order-line-subtotal small {display:block;color:var(--muted)}
+}

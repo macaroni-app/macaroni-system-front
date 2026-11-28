@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 
 import {
   AreaSeries,
   ColorType,
   createChart,
+  createSeriesMarkers,
+  type ISeriesMarkersPluginApi,
+  type Time,
   type AreaData,
 } from "lightweight-charts"
 import {
@@ -13,13 +16,16 @@ import {
   CardFooter,
   Divider,
   Flex,
-  Button,
+  IconButton,
+  Select,
   CardHeader,
   Heading,
   Box,
   Link,
   useColorModeValue,
 } from "@chakra-ui/react"
+
+import { ChevronLeftIcon, ChevronRightIcon } from "@chakra-ui/icons"
 
 // custom hooks
 import { useSalesReport } from "../../hooks/useSalesReport"
@@ -35,16 +41,17 @@ import { groupSalesByMonth, MonthData } from "../../utils/reports"
 interface ProfitAreaChartProps {
   profitRecords: MonthData[]
   chartTextColor: string
+  selectedIndex: number
+  onSelect: (index: number) => void
   gridColor: string
 }
 
-const formatCurrency = (amount: number) => {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    minimumFractionDigits: 2,
-    currency: "USD",
-  }).format(amount)
-}
+const currency = new Intl.NumberFormat("es-AR", {
+  style: "currency",
+  currency: "ARS",
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+})
 
 const getMonthTime = (profitRecord: MonthData) => {
   return `${profitRecord.year}-${String(profitRecord.month).padStart(2, "0")}-01`
@@ -54,8 +61,12 @@ const ProfitAreaChart = ({
   profitRecords,
   chartTextColor,
   gridColor,
+  selectedIndex,
+  onSelect,
 }: ProfitAreaChartProps) => {
   const chartContainerRef = useRef<HTMLDivElement | null>(null)
+
+  const markers = useRef<ISeriesMarkersPluginApi<Time> | null>(null)
 
   useEffect(() => {
     if (!chartContainerRef.current) return
@@ -80,7 +91,7 @@ const ProfitAreaChart = ({
         secondsVisible: false,
       },
       localization: {
-        priceFormatter: (price: number) => formatCurrency(price),
+        priceFormatter: (price: number) => currency.format(price),
       },
     })
 
@@ -99,6 +110,12 @@ const ProfitAreaChart = ({
     }))
 
     areaSeries.setData(chartData)
+    markers.current = createSeriesMarkers(areaSeries)
+    chart.subscribeClick(({ logical, time }) => {
+      if (time === undefined || logical === undefined) return
+      const index = Math.round(logical)
+      if (index >= 0 && index < chartData.length) onSelect(index)
+    })
     chart.timeScale().fitContent()
 
     const resizeObserver = new ResizeObserver(([entry]) => {
@@ -111,9 +128,20 @@ const ProfitAreaChart = ({
 
     return () => {
       resizeObserver.disconnect()
+      markers.current = null
       chart.remove()
     }
-  }, [chartTextColor, gridColor, profitRecords])
+  }, [chartTextColor, gridColor, profitRecords, onSelect])
+
+  useEffect(() => {
+    markers.current?.setMarkers([{
+      time: getMonthTime(profitRecords[selectedIndex]),
+      position: "inBar",
+      shape: "circle",
+      color: "#B794F4",
+      size: 1,
+    }])
+  }, [selectedIndex, profitRecords, chartTextColor, gridColor, onSelect])
 
   return <Box ref={chartContainerRef} minH="320px" w="100%" />
 }
@@ -127,126 +155,56 @@ const LineChart = () => {
 
   const [numberOfMonth, setNumberOfMonth] = useState<number>(12)
 
-  // sales
-  const querySalesReport = useSalesReport({ historyMonthToRetrieve: numberOfMonth })
-  const sales = querySalesReport.data as ISaleFullRelated[]
+  const [selection, setSelection] = useState<number | null>(null)
+  const query = useSalesReport({ historyMonthToRetrieve: numberOfMonth })
+  const sales = query.data as ISaleFullRelated[]
+  const records = useMemo(() => groupSalesByMonth(
+    sales?.filter(sale => sale.status === "PAID"), numberOfMonth
+  ).map(month => ({ ...month, total: month.profit })), [sales, numberOfMonth])
+  const index = selection ?? records.length - 1
+  const month = records[index]
 
-  const groupedSales = groupSalesByMonth(sales?.filter(sale => sale?.status === 'PAID'), numberOfMonth)
+  if (query.isLoading) return <Loading />
 
-  // profits
-  const profitRecords: MonthData[] = []
-
-  groupedSales?.forEach(groupedSale => {
-    profitRecords.push({ ...groupedSale, total: groupedSale.total - groupedSale.costCotal })
-  })
-
-
-  const profitRecordList = profitRecords?.map((profitRecord) => {
-    return (
-      <Card key={`${profitRecord.month}-${profitRecord.year}`} variant="outline" mb={3}>
-        <CardBody>
-          <Flex direction="row" justifyContent={"space-between"}>
-            <Text>{profitRecord.monthName} del {profitRecord.year}</Text>
-            <Text as={"span"} fontWeight={"bold"}>
-              {formatCurrency(profitRecord.total)}
-            </Text>
-          </Flex>
-        </CardBody>
-      </Card>
-    )
-  })
-    .reverse()
-
-  if (querySalesReport?.isLoading) {
-    return <Loading />
-  }
-
-  if (!querySalesReport?.isLoading && profitRecords?.length === 0) {
-    return (
-      <Card variant="outline" mb={3}>
-        <CardBody textAlign={"center"}>
-          <Text>No hay datos</Text>
-        </CardBody>
-      </Card>
-    )
-  }
-
-  if (!querySalesReport?.isLoading && profitRecords?.length > 0) {
-    return (
-      <>
-        <Card variant="outline" mb={3}>
-          <CardHeader textAlign={"center"}>
-            <Heading size={"lg"}>
-              Ganancia últimos {numberOfMonth} meses
-            </Heading>
-          </CardHeader>
-          <CardBody>
-            <ProfitAreaChart
-              profitRecords={profitRecords}
-              chartTextColor={chartTextColor}
-              gridColor={gridColor}
-            />
-            <Text mt={2} fontSize="xs" color={helperTextColor} textAlign="right">
-              Gráfico por{" "}
-              <Link
-                href="https://www.tradingview.com/"
-                isExternal
-                color={linkColor}
-              >
-                TradingView
-              </Link>
-            </Text>
-          </CardBody>
-          <Divider />
-          <CardFooter justifyContent={"center"}>
-            <Flex
-              gap={2}
-              flexWrap="wrap"
-              justifyContent="center"
-              w="100%"
-            >
-              <Button
-                onClick={() => setNumberOfMonth(24)}
-                colorScheme="purple"
-                variant="ghost"
-              >
-                24 meses
-              </Button>
-              <Button
-                onClick={() => setNumberOfMonth(18)}
-                colorScheme="purple"
-                variant="ghost"
-              >
-                18 meses
-              </Button>
-              <Button
-                onClick={() => setNumberOfMonth(12)}
-                colorScheme="purple"
-                variant="ghost"
-              >
-                12 meses
-              </Button>
-              <Button
-                onClick={() => setNumberOfMonth(6)}
-                colorScheme="purple"
-                variant="ghost"
-              >
-                6 meses
-              </Button>
-              <Button
-                onClick={() => setNumberOfMonth(3)}
-                colorScheme="purple"
-                variant="ghost"
-              >
-                3 meses
-              </Button>
-            </Flex>
-          </CardFooter>
-        </Card>
-        {profitRecordList}
-      </>
-    )
-  }
+  return (
+    <Card variant="outline" mb={3}>
+      <CardHeader>
+        <Flex align="center" justify="space-between" gap={2} wrap="wrap">
+          <Heading size="md">Ganancia mensual</Heading>
+          <Select
+            aria-label="Período de ganancia mensual"
+            size="sm" w="auto" rounded="md" value={numberOfMonth}
+            onChange={event => {
+              setNumberOfMonth(Number(event.target.value))
+              setSelection(null)
+            }}
+          >
+            {[3, 6, 12, 18, 24].map(count => (
+              <option key={count} value={count}>Últimos {count} meses</option>
+            ))}
+          </Select>
+        </Flex>
+      </CardHeader>
+      <CardBody pt={0}>
+        <ProfitAreaChart profitRecords={records} selectedIndex={index} onSelect={setSelection}
+          chartTextColor={chartTextColor} gridColor={gridColor} />
+        <Text mt={2} fontSize="xs" color={helperTextColor} textAlign="right">
+          Gráfico por <Link href="https://www.tradingview.com/" isExternal color={linkColor}>TradingView</Link>
+        </Text>
+      </CardBody>
+      <Divider />
+      <CardFooter alignItems="center" gap={1} px={{ base: 2, md: 5 }}>
+        <IconButton aria-label="Mes anterior" variant="ghost" size="sm" icon={<ChevronLeftIcon boxSize={5} />}
+          isDisabled={index === 0} onClick={() => setSelection(index - 1)} />
+        <Flex align="center" justify="space-between" gap={2} flex={1} minW={0} aria-live="polite" aria-atomic="true">
+          <Text fontSize={{ base: "sm", md: "md" }}>{month.monthName} {month.year}</Text>
+          <Text fontWeight="bold" textAlign="right" color={linkColor}>{currency.format(month.total)}</Text>
+        </Flex>
+        <IconButton aria-label="Mes siguiente" variant="ghost" size="sm" icon={<ChevronRightIcon boxSize={5} />}
+          isDisabled={index === records.length - 1} onClick={() => setSelection(index + 1)} />
+      </CardFooter>
+    </Card>
+  )
 }
 
 export default LineChart

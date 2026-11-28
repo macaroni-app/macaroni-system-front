@@ -20,7 +20,6 @@ import { AlertColorScheme, AlertStatus } from "../../utils/enums";
 import { useAdjustManyInventory } from "../../hooks/useAdjustManyInventory";
 import { getInventoryDisplayName } from "../../utils/variants";
 import { IInventoryFullRelated } from "../inventories/types";
-import { InventoryOption } from "./InventoryTransactionForm";
 
 const InventoryTransactionBulkForm = () => {
   const [isLoading, setIsLoading] = useState(false);
@@ -32,10 +31,11 @@ const InventoryTransactionBulkForm = () => {
   const queryInventories = useInventories({});
   const inventories = queryInventories.inventories as IInventoryFullRelated[];
 
-  const inventoryOptions: InventoryOption[] = (inventories ?? [])
+  const inventoryOptions = (inventories ?? [])
     .filter((inventory) => inventory.asset?.isActive)
     .map((inventory) => ({
       _id: String(inventory._id),
+      quantityAvailable: inventory.quantityAvailable,
       name: getInventoryDisplayName({
         asset: inventory.asset,
         assetVariant: inventory.assetVariant,

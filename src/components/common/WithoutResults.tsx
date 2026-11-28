@@ -1,20 +1,11 @@
-import { Card, CardBody, Alert, AlertIcon } from "@chakra-ui/react"
+import { SearchIcon } from "@chakra-ui/icons"
+import { Flex, Text } from "@chakra-ui/react"
 
-interface Props {
-  text: string
-}
-
-const WithoutResults = ({ text }: Props) => {
+export default function WithoutResults({ text }: { text: string }) {
   return (
-    <Card variant="outline">
-      <CardBody>
-        <Alert colorScheme="purple" status="success">
-          <AlertIcon />
-          {text}
-        </Alert>
-      </CardBody>
-    </Card>
+    <Flex role="status" align="center" justify="center" gap={3} py={8} px={4} color="appMutedText">
+      <SearchIcon aria-hidden="true" />
+      <Text>{text}</Text>
+    </Flex>
   )
 }
-
-export default WithoutResults

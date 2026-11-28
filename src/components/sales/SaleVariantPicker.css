@@ -1,0 +1,22 @@
+.sale-flavors, .sale-flavor-summary {
+  border-top: 1px solid var(--chakra-colors-chakra-border-color);
+  padding-top: 1rem;
+}
+.sale-flavors p { margin: .25rem 0 .8rem; }
+.sale-flavors input, .sale-flavors button, .sale-flavor-summary button {
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: .55rem;
+  padding: .45rem .75rem;
+  min-height: 44px;
+}
+.sale-flavors input { width: 100%; margin-bottom: .6rem; }
+.sale-flavor-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.sale-flavor-grid button, .sale-flavor-step { font-weight: 600; overflow-wrap: anywhere; }
+.sale-flavor-step { display: flex; align-items: center; justify-content: space-between; text-align: center; background: #c8a7fa; color: #23172f; border-radius: .55rem; }
+.sale-flavor-step button { border: 0; padding-inline: .5rem; min-width: 34px; }
+.sale-flavors button:disabled { opacity: .45; }
+.sale-flavors button:focus-visible, .sale-flavor-summary button:focus-visible { outline: 2px solid #ae83eb; outline-offset: 2px; }
+.sale-flavor-summary { display: flex; align-items: center; justify-content: space-between; gap: .75rem; font-weight: 600; }
+.sale-flavor-summary b { color: #49bd90; margin-right: .3rem; }
+@media (max-width: 640px) { .sale-flavor-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

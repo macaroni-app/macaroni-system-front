@@ -1,25 +1,8 @@
-import {
-  Grid,
-  GridItem,
-  Card,
-  CardBody,
-  Text,
-  Flex,
-  Popover,
-  PopoverTrigger,
-  Button,
-  Portal,
-  PopoverContent,
-  PopoverArrow,
-  PopoverBody,
-  VStack,
-  useDisclosure,
-  Badge,
-} from "@chakra-ui/react"
+import { useDisclosure } from "@chakra-ui/react"
 
 import { useNavigate } from "react-router-dom"
 
-import ActionMenuButton from "../common/ActionMenuButton"
+import CatalogActions from "../common/CatalogActions"
 import { useState } from "react"
 
 import { useDeletePaymentMethod } from "../../hooks/useDeletePaymentMethod"
@@ -30,7 +13,6 @@ import { IPaymentMethod } from "./types"
 import { AlertColorScheme, AlertStatus } from "../../utils/enums"
 import CustomModal from "../common/CustomModal"
 
-import { useCheckRole } from "../../hooks/useCheckRole"
 import ProfileBase from "../common/permissions"
 
 interface Props {
@@ -40,7 +22,6 @@ interface Props {
 const PaymentMethod = ({ paymentMethod }: Props) => {
   const navigate = useNavigate()
 
-  const { checkRole } = useCheckRole()
 
   const [isLoading, setIsLoading] = useState(false)
 
@@ -125,106 +106,16 @@ const PaymentMethod = ({ paymentMethod }: Props) => {
   const { isOpen, onOpen, onClose } = useDisclosure()
 
   return (
-    <GridItem colSpan={5} mb={3}>
-      <Card variant="outline">
-        <CardBody>
-          <Grid templateColumns="repeat(6, 1fr)" gap={2} alignItems="center">
-            <GridItem colSpan={5}>
-              <Flex direction="column" gap={2}>
-                <Text fontSize="xl" align="start">
-                  {paymentMethod.name}
-                </Text>
-                <Badge
-                  variant="subtle"
-                  colorScheme={paymentMethod?.isActive ? "green" : "red"}
-                  alignSelf={"start"}
-                >
-                  {paymentMethod?.isActive ? "Activo" : "Inactivo"}
-                </Badge>
-              </Flex>
-            </GridItem>
-
-            <GridItem colSpan={1} colStart={6}>
-              <Flex direction="column" gap={2}>
-                {checkRole(ProfileBase.paymentMethods.viewActions) && (
-                  <Popover placement="bottom-start">
-                    <PopoverTrigger>
-                      <ActionMenuButton ariaLabel="Acciones del método de pago" />
-                    </PopoverTrigger>
-                    <Portal>
-                      <PopoverContent width="3xs">
-                        <PopoverArrow />
-                        <PopoverBody p={0}>
-                          <VStack spacing={1} align="stretch">
-                            {checkRole(ProfileBase.paymentMethods.edit) && (
-                              <Button
-                                onClick={() => handleEdit()}
-                                variant={"blue"}
-                                colorScheme="blue"
-                                justifyContent={"start"}
-                                size="md"
-                                _hover={{
-                                  textDecoration: "none",
-                                  color: "purple",
-                                  bg: "purple.100",
-                                }}
-                              >
-                                Editar
-                              </Button>
-                            )}
-                            {checkRole(
-                              ProfileBase.paymentMethods.deactivate
-                            ) && (
-                              <Button
-                                onClick={() => {
-                                  setDeleteModal(false)
-                                  onOpen()
-                                }}
-                                variant={"blue"}
-                                colorScheme="blue"
-                                justifyContent={"start"}
-                                size="md"
-                                _hover={{
-                                  textDecoration: "none",
-                                  color: "purple",
-                                  bg: "purple.100",
-                                }}
-                              >
-                                {paymentMethod.isActive
-                                  ? "Desactivar"
-                                  : "Activar"}
-                              </Button>
-                            )}
-                            {checkRole(ProfileBase.paymentMethods.delete) && (
-                              <Button
-                                onClick={() => {
-                                  setDeleteModal(true)
-                                  onOpen()
-                                }}
-                                variant={"blue"}
-                                colorScheme="blue"
-                                justifyContent={"start"}
-                                size="md"
-                                _hover={{
-                                  textDecoration: "none",
-                                  color: "purple",
-                                  bg: "purple.100",
-                                }}
-                              >
-                                Borrar
-                              </Button>
-                            )}
-                          </VStack>
-                        </PopoverBody>
-                      </PopoverContent>
-                    </Portal>
-                  </Popover>
-                )}
-              </Flex>
-            </GridItem>
-          </Grid>
-        </CardBody>
-      </Card>
+    <>
+      <tr>
+        <td className="asset-name">{paymentMethod.name}</td>
+        <td className="asset-state" data-active={Boolean(paymentMethod.isActive)}>{paymentMethod.isActive ? "Activo" : "Inactivo"}</td>
+        <CatalogActions name={paymentMethod.name} entity="método" permissions={ProfileBase.paymentMethods}
+          onEdit={handleEdit}
+          active={paymentMethod.isActive}
+          onToggle={() => { setDeleteModal(false); onOpen() }}
+          onDelete={() => { setDeleteModal(true); onOpen() }} />
+      </tr>
       <CustomModal
         deleteModal={deleteModal}
         handleChangeIsActive={handleChangeIsActive}
@@ -236,7 +127,7 @@ const PaymentMethod = ({ paymentMethod }: Props) => {
         onClose={onClose}
         key={paymentMethod._id}
       />
-    </GridItem>
+    </>
   )
 }
 

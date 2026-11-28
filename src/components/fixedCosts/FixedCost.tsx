@@ -1,27 +1,11 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 
-import {
-  Grid,
-  GridItem,
-  Card,
-  CardBody,
-  Text,
-  Flex,
-  Popover,
-  PopoverTrigger,
-  Button,
-  Portal,
-  PopoverContent,
-  PopoverArrow,
-  PopoverBody,
-  VStack,
-  useDisclosure,
-} from "@chakra-ui/react"
+import { useDisclosure } from "@chakra-ui/react"
 
 import CustomModal from "../common/CustomModal"
 
-import ActionMenuButton from "../common/ActionMenuButton"
+import CatalogActions from "../common/CatalogActions"
 
 import { useDeleteFixedCost } from "../../hooks/useDeleteFixedCost"
 import { useMessage } from "../../hooks/useMessage"
@@ -29,12 +13,11 @@ import { useMessage } from "../../hooks/useMessage"
 import { IFixedCost } from "./types"
 import { AlertColorScheme, AlertStatus } from "../../utils/enums"
 
-import { format } from "date-fns"
-import { es } from "date-fns/locale"
 
-import { useCheckRole } from "../../hooks/useCheckRole"
 
 import ProfileBase from "../common/permissions"
+
+const amountFormat = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" })
 
 interface Props {
   fixedCost: IFixedCost
@@ -43,7 +26,6 @@ interface Props {
 const FixedCost = ({ fixedCost }: Props) => {
   const navigate = useNavigate()
 
-  const { checkRole } = useCheckRole()
 
   const [isLoading, setIsLoading] = useState(false)
   const [deleteModal, setDeleteModal] = useState(false)
@@ -89,100 +71,15 @@ const FixedCost = ({ fixedCost }: Props) => {
   }
 
   return (
-    <GridItem colSpan={5} mb={3}>
-      <Card variant="outline">
-        <CardBody>
-          <Grid templateColumns="repeat(6, 1fr)" gap={2} alignItems="center">
-            <GridItem colSpan={5}>
-              <Flex direction="column" gap={2}>
-                <Text noOfLines={1} fontSize="xl" align="start" mr={4}>
-                  {fixedCost.name}
-                </Text>
-                <Text color={"gray.500"} fontSize="xs" align="start">
-                  {format(
-                    new Date(
-                      fixedCost?.operationDate ? fixedCost?.operationDate : ""
-                    ),
-                    "eeee dd yyyy",
-                    {
-                      locale: es,
-                    }
-                  )}
-                </Text>
-              </Flex>
-            </GridItem>
-
-            <GridItem colStart={{ base: 6 }}>
-              <Flex direction="column" gap={2} placeItems={"flex-end"}>
-                <Text as="b">
-                  {fixedCost?.amount
-                    ? new Intl.NumberFormat("en-US", {
-                        style: "currency",
-                        minimumFractionDigits: 2,
-                        currency: "USD",
-                      }).format(Number.parseFloat(fixedCost?.amount.toString()))
-                    : new Intl.NumberFormat("en-US", {
-                        style: "currency",
-                        minimumFractionDigits: 2,
-                        currency: "USD",
-                      }).format(0)}
-                </Text>
-                {checkRole(ProfileBase.fixedCosts.viewActions) && (
-                  <Popover placement="bottom-start">
-                    <PopoverTrigger>
-                      <ActionMenuButton ariaLabel="Acciones del gasto fijo" />
-                    </PopoverTrigger>
-                    <Portal>
-                      <PopoverContent width="3xs">
-                        <PopoverArrow />
-                        <PopoverBody p={0}>
-                          <VStack spacing={1} align="stretch">
-                            {checkRole(ProfileBase.fixedCosts.edit) && (
-                              <Button
-                                onClick={() => handleEdit()}
-                                variant={"blue"}
-                                colorScheme="blue"
-                                justifyContent={"start"}
-                                size="md"
-                                _hover={{
-                                  textDecoration: "none",
-                                  color: "purple",
-                                  bg: "purple.100",
-                                }}
-                              >
-                                Editar
-                              </Button>
-                            )}
-                            {checkRole(ProfileBase.fixedCosts.delete) && (
-                              <Button
-                                onClick={() => {
-                                  setDeleteModal(true)
-                                  onOpen()
-                                }}
-                                variant={"blue"}
-                                colorScheme="blue"
-                                justifyContent={"start"}
-                                size="md"
-                                _hover={{
-                                  textDecoration: "none",
-                                  color: "purple",
-                                  bg: "purple.100",
-                                }}
-                              >
-                                Borrar
-                              </Button>
-                            )}
-                          </VStack>
-                        </PopoverBody>
-                      </PopoverContent>
-                    </Portal>
-                  </Popover>
-                )}
-              </Flex>
-            </GridItem>
-          </Grid>
-        </CardBody>
-      </Card>
+    <>
+      <tr>
+        <td className="asset-name">{fixedCost.name}</td>
+        <td className="asset-category">{fixedCost.operationDate ? new Date(fixedCost.operationDate).toLocaleDateString("es-AR") : "—"}</td>
+        <td className="asset-cost">{amountFormat.format(fixedCost.amount ?? 0)}</td>
+        <CatalogActions name={fixedCost.name} entity="gasto fijo" permissions={ProfileBase.fixedCosts}
+          onEdit={handleEdit}
+          onDelete={() => { setDeleteModal(true); onOpen() }} />
+      </tr>
       <CustomModal
         deleteModal={deleteModal}
         handleDelete={handleDelete}
@@ -194,7 +91,7 @@ const FixedCost = ({ fixedCost }: Props) => {
         onClose={onClose}
         key={fixedCost._id}
       />
-    </GridItem>
+    </>
   )
 }
 

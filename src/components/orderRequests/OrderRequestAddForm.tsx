@@ -1,29 +1,28 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import { DeleteIcon } from "@chakra-ui/icons"
+import { AddIcon, DeleteIcon } from "@chakra-ui/icons"
 import {
   Button,
   Card,
   CardBody,
-  Checkbox,
-  Divider,
-  Flex,
-  FormControl,
+  Input,
   FormLabel,
-  Grid,
-  GridItem,
+  FormErrorMessage,
+  FormControl,
   Heading,
   IconButton,
-  Input,
-  SimpleGrid,
+  Switch,
+  Textarea,
   Text,
+  Stack,
 } from "@chakra-ui/react"
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { SubmitHandler, useFieldArray, useForm } from "react-hook-form"
 import { IClient } from "../clients/types"
-import VariantSelectionsEditor from "../common/VariantSelectionsEditor"
+import SaleVariantPicker from "../sales/SaleVariantPicker"
+import { getVariantSelectionCurrentQuantity, getVariantSelectionExpectedQuantity } from "../../utils/variants"
 import Loading from "../common/Loading"
 import { IPaymentMethod } from "../paymentMethods/types"
-import { IProductFullRelated, IProductItemFullRelated } from "../products/types"
+import { IProductFullRelated, IProductItemFullRelated, ProductItemSelectionType } from "../products/types"
 import { IAssetVariant } from "../assetVariants/types"
 import MyInput from "../ui/inputs/MyInput"
 import MySelect from "../ui/inputs/MySelect"
@@ -42,6 +41,8 @@ interface Props {
   paymentMethods?: IPaymentMethod[]
   isLoading: boolean
 }
+
+const orderMoney = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", minimumFractionDigits: 0, maximumFractionDigits: 2 })
 
 const OrderRequestAddForm = ({
   onSubmit,
@@ -62,7 +63,8 @@ const OrderRequestAddForm = ({
     orderRequestToUpdate?._id === undefined ||
     (orderRequestToUpdate.payments?.length ?? 0) === 0
 
-  const { register, formState, handleSubmit, control, watch, reset } =
+  const [paymentEnabled, setPaymentEnabled] = useState(true)
+  const { register, unregister, formState, handleSubmit, control, watch, setValue, reset } =
     useForm<IOrderRequestLessRelated>({
       resolver: zodResolver(orderRequestSchema),
       defaultValues: {
@@ -109,6 +111,9 @@ const OrderRequestAddForm = ({
   }, [orderRequestToUpdate, reset])
 
   const orderRequest = watch()
+  const subtotal = calculateOrderRequestTotal(orderRequest.items, products, orderRequest.isRetail, 0) || 0
+  const total = calculateOrderRequestTotal(orderRequest.items, products, orderRequest.isRetail, orderRequest.discount) || 0
+  const paid = (Number(orderRequestToUpdate?.paidAmount) || 0) + (Number(orderRequest.initialPaymentAmount) || 0)
 
   const { fields, remove, append, replace } = useFieldArray({
     name: "items",
@@ -140,270 +145,145 @@ const OrderRequestAddForm = ({
     replace(items)
   }, [orderRequestToUpdate?.items, replace])
 
+  const requirementsFor = (productId?: string) => (productItems ?? []).filter(item =>
+    productId && (typeof item.product === "string" ? item.product : item.product?._id) === productId &&
+    item.selectionType === ProductItemSelectionType.VARIANT_SELECTION)
+
+  const submitOrder = handleSubmit(data => {
+    for (const [index, item] of (data.items ?? []).entries()) {
+      const incomplete = requirementsFor(item.product).find(requirement => {
+        const required = getVariantSelectionExpectedQuantity(requirement, item.quantity)
+        const selected = getVariantSelectionCurrentQuantity(item.variantSelections, requirement._id)
+        return Math.abs(required - selected) > 1e-8
+      })
+      if (incomplete) {
+        document.getElementById(`order-variants-${index}-${incomplete._id}`)
+          ?.querySelector<HTMLElement>(".sale-flavors")?.focus()
+        return
+      }
+    }
+    return onSubmit(data)
+  })
+
   return (
     <>
       {isLoading && <Loading />}
       {!isLoading && (
-        <Grid templateColumns={{ base: "repeat(12, 1fr)" }} mt={5} mb={10}>
-          <GridItem colSpan={{ base: 10, md: 8 }} colStart={{ base: 2, md: 3 }}>
-            <Card mb={10} variant="outline">
-              <CardBody>
-                <Heading mb={3} textAlign="center" size="lg">
-                  {orderRequestToUpdate?._id ? "Editar pedido:" : "Nuevo pedido:"}
-                </Heading>
-                <form noValidate onSubmit={handleSubmit(onSubmit)}>
-                  <Grid mb={4} templateColumns="repeat(12, 1fr)" gap={4}>
-                    <GridItem colSpan={{ base: 12, md: 6 }}>
-                      <MySelect
-                        formState={formState}
-                        register={register}
-                        field={"client"}
-                        placeholder={"Buscar cliente ..."}
-                        label={"Cliente"}
-                        control={control}
-                        data={clients}
-                        isRequired={true}
-                        noOptionsMessage="No hay datos"
-                      />
-                    </GridItem>
-                    <GridItem colSpan={{ base: 12, md: 3 }}>
-                      <FormControl>
-                        <FormLabel>Total:</FormLabel>
-                        <Input
-                          value={new Intl.NumberFormat("en-US", {
-                            style: "currency",
-                            minimumFractionDigits: 2,
-                            currency: "ARS",
-                          }).format(
-                            calculateOrderRequestTotal(
-                              orderRequest.items,
-                              products,
-                              orderRequest.isRetail,
-                              orderRequest.discount,
-                            ) || 0,
-                          )}
-                          disabled={true}
-                        />
-                      </FormControl>
-                    </GridItem>
-                    <GridItem colSpan={{ base: 12, md: 3 }}>
-                      <MyInput
-                        formState={formState}
-                        register={register}
-                        field={"discount"}
-                        type={"number"}
-                        placeholder={"Descuento"}
-                        label={"Descuento"}
-                      />
-                    </GridItem>
-                  </Grid>
-                  <Grid mb={4} templateColumns="repeat(12, 1fr)" gap={4}>
-                    <GridItem colSpan={{ base: 12, md: 6 }}>
-                      <FormControl>
-                        <FormLabel>Por menor?</FormLabel>
-                        <Checkbox
-                          type="checkbox"
-                          colorScheme="purple"
-                          placeholder="Por menor"
-                          {...register("isRetail")}
-                          isDisabled={isReadOnly}
-                        >
-                          Si
-                        </Checkbox>
-                      </FormControl>
-                    </GridItem>
-                  </Grid>
-                  <Grid mb={4}>
-                    <GridItem>
-                      <FormControl>
-                        <Divider orientation="horizontal" />
-                      </FormControl>
-                    </GridItem>
-                  </Grid>
-                  {shouldShowInitialPaymentFields && (
-                    <>
-                      <Grid mb={4}>
-                        <GridItem>
-                          <Text fontSize={"large"}>Pago inicial opcional</Text>
-                        </GridItem>
-                      </Grid>
-                      <Grid mb={4} templateColumns="repeat(12, 1fr)" gap={4}>
-                        <GridItem colSpan={{ base: 12, md: 4 }}>
-                          <MyInput
-                            formState={formState}
-                            register={register}
-                            field={"initialPaymentAmount"}
-                            type={"number"}
-                            placeholder={"Monto entregado"}
-                            label={"Monto entregado"}
-                            isDisabled={isReadOnly}
-                          />
-                        </GridItem>
-                        <GridItem colSpan={{ base: 12, md: 4 }}>
-                          <MySelect
-                            formState={formState}
-                            register={register}
-                            field={"initialPaymentMethod"}
-                            placeholder={"Buscar método de pago ..."}
-                            label={"Método de pago"}
-                            control={control}
-                            data={paymentMethods}
-                            noOptionsMessage="No hay datos"
-                            isDisabled={isReadOnly}
-                          />
-                        </GridItem>
-                        <GridItem colSpan={{ base: 12, md: 4 }}>
-                          <MyInput
-                            formState={formState}
-                            register={register}
-                            field={"initialPaymentNote"}
-                            type={"text"}
-                            placeholder={"Observación"}
-                            label={"Observación"}
-                            isDisabled={isReadOnly}
-                          />
-                        </GridItem>
-                      </Grid>
-                      <Grid mb={4}>
-                        <GridItem>
-                          <FormControl>
-                            <Divider orientation="horizontal" />
-                          </FormControl>
-                        </GridItem>
-                      </Grid>
-                    </>
-                  )}
-                  <Grid mb={4}>
-                    <GridItem>
-                      <FormControl>
-                        <Text fontSize={"large"}>Seleccione los productos</Text>
-                      </FormControl>
-                    </GridItem>
-                  </Grid>
-                  <Grid mb={4}>
-                    <GridItem>
-                      <FormControl>
-                        <Divider orientation="horizontal" />
-                      </FormControl>
-                    </GridItem>
-                  </Grid>
-
-                  {fields.map((field, index) => (
-                    <Flex key={field.id} direction={"column"} gap={1}>
-                      <Card variant={"outline"} mb={2}>
-                        <CardBody p="0">
-                          <Grid templateColumns="repeat(6, 1fr)">
-                            <GridItem colSpan={5}>
-                              <SimpleGrid
-                                columns={{ md: 2 }}
-                                spacing="2"
-                                p="2"
-                                alignItems={"center"}
-                              >
-                                <MySelect
-                                  field={`items.${index}.product`}
-                                  register={register}
-                                  control={control}
-                                  formState={formState}
-                                  label="Producto"
-                                  placeholder="Buscar producto"
-                                  data={products}
-                                  isDisabled={isReadOnly}
-                                  isRequired={true}
-                                />
-                                <MyInput
-                                  formState={formState}
-                                  register={register}
-                                  field={`items.${index}.quantity`}
-                                  type={"number"}
-                                  placeholder={"Cantidad"}
-                                  label={"Cantidad"}
-                                  isDisabled={isReadOnly}
-                                />
-                                <Text>
-                                  Subtotal:{" "}
-                                  {new Intl.NumberFormat("en-US", {
-                                    style: "currency",
-                                    minimumFractionDigits: 2,
-                                    currency: "ARS",
-                                  }).format(
-                                    calculateOrderRequestSubtotal(
-                                      orderRequest.items?.at(index),
-                                      products,
-                                      orderRequest.isRetail,
-                                      orderRequest.discount,
-                                    ),
-                                  )}
-                                </Text>
-                                <VariantSelectionsEditor
-                                  name={`items.${index}.variantSelections`}
-                                  productId={orderRequest.items?.at(index)?.product}
-                                  lineQuantity={Number(
-                                    orderRequest.items?.at(index)?.quantity ?? 0,
-                                  )}
-                                  productItems={productItems}
-                                  assetVariants={assetVariants}
-                                  register={register}
-                                  control={control}
-                                  formState={formState}
-                                  watch={watch}
-                                  isReadOnly={isReadOnly}
-                                />
-                              </SimpleGrid>
-                            </GridItem>
-                            <GridItem
-                              colSpan={1}
-                              display="flex"
-                              justifyContent="center"
-                              alignItems="center"
-                            >
-                              <IconButton
-                                aria-label="Eliminar item"
-                                icon={<DeleteIcon />}
-                                colorScheme="red"
-                                variant="ghost"
-                                isDisabled={isReadOnly || fields.length === 1}
-                                onClick={() => remove(index)}
-                              />
-                            </GridItem>
-                          </Grid>
-                        </CardBody>
-                      </Card>
-                    </Flex>
+        <Stack spacing={5} mt={6} mb={10}>
+          <header><Text color="appAccent" fontWeight="bold">Macaroni</Text>
+          <Heading as="h1" size={{ base: "lg", md: "xl" }}>{orderRequestToUpdate?._id ? "Editar pedido" : "Nuevo pedido"}</Heading></header>
+          <form className="order-entry" noValidate onSubmit={submitOrder}>
+            <Card variant="outline">
+              <CardBody className="order-entry-head">
+                <MySelect field="client" label="Cliente" placeholder="Buscar cliente" isRequired
+                  register={register} formState={formState} control={control} data={clients} isDisabled={isReadOnly} />
+                <fieldset className="price-mode">
+                  <legend>Mayorista / Minorista</legend>
+                  {[false, true].map(retail => (
+                    <label key={String(retail)}>
+                      <input type="radio" name="price-mode" checked={Boolean(orderRequest.isRetail) === retail}
+                        disabled={isReadOnly} onChange={() => setValue("isRetail", retail, { shouldDirty: true })} />
+                      {retail ? "Minorista" : "Mayorista"}
+                    </label>
                   ))}
-
-                  {!isReadOnly && (
-                    <Button
-                      mb={4}
-                      colorScheme="blue"
-                      variant="outline"
-                      onClick={() =>
-                        append({
-                          product: "",
-                          quantity: 1,
-                          variantSelections: [],
-                        })
-                      }
-                    >
-                      Agregar producto
-                    </Button>
-                  )}
-
-                  <Flex gap={3} justifyContent="flex-end">
-                    <Button variant="outline" onClick={onCancelOperation}>
-                      Cancelar
-                    </Button>
-                    {!isReadOnly && (
-                      <Button colorScheme="purple" type="submit">
-                        Guardar pedido
-                      </Button>
-                    )}
-                  </Flex>
-                </form>
+                </fieldset>
               </CardBody>
             </Card>
-          </GridItem>
-        </Grid>
+
+            <Card variant="outline" aria-label="Productos del pedido">
+              <CardBody>
+                <div className="order-line order-line-head" aria-hidden="true">
+                  <span>Producto</span><span>Cantidad</span><span>Subtotal</span>
+                </div>
+                {fields.map((field, index) => (
+                  <div key={field.id} className="order-line-group">
+                    <div className="order-line">
+                      <MySelect field={`items.${index}.product`} label="Producto" placeholder="Buscar producto"
+                        data={products} formState={formState} register={register} control={control}
+                        isRequired isDisabled={isReadOnly} onValueChange={product => {
+                          if (product !== orderRequest.items?.[index]?.product) {
+                            setValue(`items.${index}.variantSelections`, [], { shouldDirty: true })
+                          }
+                        }} />
+                      <MyInput field={`items.${index}.quantity`} type="number" label="Cantidad" placeholder="Cantidad"
+                        formState={formState} register={register} isDisabled={isReadOnly} />
+                      <div className="order-line-subtotal"><small>Subtotal</small>
+                        {orderMoney.format(calculateOrderRequestSubtotal(orderRequest.items?.at(index), products,
+                          orderRequest.isRetail, orderRequest.discount))}
+                      </div>
+                      <IconButton type="button" aria-label={`Eliminar producto ${index + 1}`} icon={<DeleteIcon />}
+                        variant="ghost" colorScheme="red" isDisabled={isReadOnly || fields.length === 1}
+                        onClick={() => remove(index)} />
+                    </div>
+                    {requirementsFor(orderRequest.items?.[index]?.product).map(requirement => (
+                      <div key={requirement._id} id={`order-variants-${index}-${requirement._id}`}>
+                        <SaleVariantPicker requirement={requirement} readOnly={isReadOnly}
+                          lineQuantity={Number(orderRequest.items?.[index]?.quantity || 0)}
+                          variants={assetVariants ?? []} selections={orderRequest.items?.[index]?.variantSelections ?? []}
+                          onChange={next => setValue(`items.${index}.variantSelections`, next, { shouldDirty: true })} />
+                      </div>
+                    ))}
+                  </div>
+                ))}
+                {!isReadOnly && (
+                  <Button color="appAccent" borderColor="appAccent" mt={3} type="button" variant="outline" leftIcon={<AddIcon />} size="sm"
+                    onClick={() => append({ product: "", quantity: 1, variantSelections: [] })}>
+                    Agregar producto
+                  </Button>
+                )}
+              </CardBody>
+            </Card>
+
+            <Card as="aside" className="order-summary" aria-label="Resumen del pedido" variant="outline">
+              <CardBody>
+                <div className="order-summary-row"><span>Subtotal</span><b>{orderMoney.format(subtotal)}</b></div>
+                <FormControl className="order-summary-row order-discount">
+                  <FormLabel htmlFor="discount">Descuento (%)</FormLabel>
+                  <Input id="discount" type="number" isDisabled={isReadOnly}
+                    {...register("discount", { setValueAs: value => Number(value || 0) })} />
+                </FormControl>
+                <div className="order-summary-row order-entry-total">Total <strong>{orderMoney.format(total)}</strong></div>
+                {shouldShowInitialPaymentFields && !isReadOnly && (
+                  <section className="order-payment">
+                    <FormControl display="flex" alignItems="center" gap={2}>
+                      <Switch id="enable-initial-payment" colorScheme="purple" isChecked={paymentEnabled}
+                        onChange={event => {
+                          setPaymentEnabled(event.target.checked)
+                          if (!event.target.checked) {
+                            unregister(["initialPaymentAmount", "initialPaymentMethod", "initialPaymentNote"])
+                          }
+                        }} />
+                      <FormLabel htmlFor="enable-initial-payment" m={0}>Pago inicial (opcional)</FormLabel>
+                    </FormControl>
+                    {paymentEnabled && <Stack mt={3} spacing={3}>
+                      <FormControl isInvalid={Boolean(formState.errors.initialPaymentAmount)}>
+                        <FormLabel htmlFor="initialPaymentAmount">Monto</FormLabel>
+                        <Input id="initialPaymentAmount" type="number" placeholder="$ 0" {...register("initialPaymentAmount", {
+                          setValueAs: value => value === "" || value == null ? undefined : Number(value),
+                        })} />
+                        <FormErrorMessage>{formState.errors.initialPaymentAmount?.message}</FormErrorMessage>
+                      </FormControl>
+                      <MySelect field="initialPaymentMethod" inputId="initialPaymentMethod" label="Método de pago" placeholder="Elegir método"
+                        register={register} control={control} formState={formState} data={paymentMethods} />
+                      <FormControl>
+                        <FormLabel htmlFor="initialPaymentNote">Observación (opcional)</FormLabel>
+                        <Textarea id="initialPaymentNote" rows={2} {...register("initialPaymentNote")} />
+                      </FormControl>
+                    </Stack>}
+                  </section>
+                )}
+                <div className="order-payment-balances">
+                  <div className="order-summary-row">Cobrado <b>{orderMoney.format(paid)}</b></div>
+                  <div className="order-summary-row">Saldo <b>{orderMoney.format(Math.max(0, total - paid))}</b></div>
+                </div>
+                <div className="order-summary-actions">
+                  <Button type="button" variant="outline" onClick={onCancelOperation}>Cancelar</Button>
+                  {!isReadOnly && <Button type="submit" colorScheme="brand">Guardar pedido</Button>}
+                </div>
+              </CardBody>
+            </Card>
+          </form>
+        </Stack>
       )}
     </>
   )

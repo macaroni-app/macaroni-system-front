@@ -1,5 +1,6 @@
+import { useState } from "react"
 import {
-  Grid,
+  Input,
   Card,
   CardBody,
   Flex,
@@ -39,7 +40,14 @@ const Clients = (): JSX.Element => {
 
   const clients = queryClients?.data as IClient[]
 
-  const clientList = clients?.map((client) => {
+  const [search, setSearch] = useState("")
+  const term = search.trim().toLocaleLowerCase()
+  const matchingClients = clients?.filter(client =>
+    [client.name, client.documentNumber, client.address].some(value =>
+      String(value ?? "").toLocaleLowerCase().includes(term)
+    )
+  )
+  const clientList = matchingClients?.map((client) => {
     if (client._id !== undefined && client.createdAt !== undefined) {
       return <Client key={client?._id + client?.createdAt} client={client} />
     }
@@ -132,14 +140,17 @@ const Clients = (): JSX.Element => {
         />
       )}
 
+      <h2 className="list-title">Directorio de clientes</h2>
+      {!queryClients.isError && <Input mb={4} type="search" aria-label="Buscar clientes" placeholder="Buscar por nombre, documento o dirección" value={search} onChange={event => setSearch(event.target.value)} />}
+      {term && clients?.length > 0 && !clientList?.length && <WithoutResults text="No se encontraron clientes." />}
       {!queryClients?.isError &&
         queryClients?.data?.length !== undefined &&
         queryClients?.data?.length > 0 &&
-        !queryClients?.isLoading && <Grid>{clientList}</Grid>}
+        !queryClients?.isLoading && <div className="record-list"><div className="client-row row-labels"><span>Nombre</span><span>Documento</span><span>Dirección</span><span>Estado</span><span></span></div>{clientList}</div>}
       {!queryClients?.isError &&
         queryClients?.data?.length === 0 &&
         !queryClients?.isLoading && (
-          <WithoutResults text={"No hay clientes cargadas."} />
+          <WithoutResults text={"No hay clientes cargados."} />
         )}
     </>
   )

@@ -1,60 +1,15 @@
-import { Card, CardBody, Grid, Skeleton, Stack } from "@chakra-ui/react"
-import { useNavigate } from "react-router-dom"
 import { useVariantAttributeValues } from "../../hooks/useVariantAttributeValues"
-import NewRecordPanel from "../common/NewRecordPanel"
-import WithoutResults from "../common/WithoutResults"
+import CatalogList from "../common/CatalogList"
 import ProfileBase from "../common/permissions"
 import VariantAttributeValue from "./VariantAttributeValue"
 import { IVariantAttributeValue } from "./types"
 
-const VariantAttributeValues = () => {
-  const navigate = useNavigate()
-  const queryVariantAttributeValues = useVariantAttributeValues({})
-  const variantAttributeValues =
-    queryVariantAttributeValues.data as IVariantAttributeValue[]
+export default function VariantAttributeValues() {
+  const query = useVariantAttributeValues({})
 
-  const handleAdd = () => {
-    navigate("/variantAttributeValues/add")
-  }
-
-  const variantAttributeValueList = variantAttributeValues?.map((value) => (
-    <VariantAttributeValue
-      key={`${value._id}-${value.createdAt}`}
-      variantAttributeValue={value}
-    />
-  ))
-
-  if (queryVariantAttributeValues.isLoading) {
-    return (
-      <Card variant="outline" mt={5} mb={3}>
-        <CardBody>
-          <Stack>
-            <Skeleton height="20px" />
-            <Skeleton height="20px" />
-            <Skeleton height="20px" />
-          </Stack>
-        </CardBody>
-      </Card>
-    )
-  }
-
-  return (
-    <>
-      <NewRecordPanel
-        handleAddRecord={handleAdd}
-        noRecords={variantAttributeValueList?.length ?? 0}
-        title="valores de variante"
-        buttonLabel="Nuevo valor"
-        roles={ProfileBase.variantAttributeValues.create}
-      />
-
-      {variantAttributeValueList?.length ? (
-        <Grid>{variantAttributeValueList}</Grid>
-      ) : (
-        <WithoutResults text="No hay valores de variante cargados." />
-      )}
-    </>
-  )
+  return <CatalogList title="Valores de variante" addLabel="Nuevo valor" searchLabel="Buscar valor"
+    permissions={ProfileBase.variantAttributeValues} columns={["Valor", "Atributo", "Estado"]}
+    records={query.data as IVariantAttributeValue[] | undefined} loading={query.isLoading} failed={query.isError}
+    searchText={record => [record.name, typeof record.attribute === "string" ? record.attribute : record.attribute?.name].join(" ")}
+    renderRow={record => <VariantAttributeValue key={record._id} variantAttributeValue={record} />} />
 }
-
-export default VariantAttributeValues

@@ -35,12 +35,12 @@ type Option = {
 }
 
 export const useReactSelectStyles = () => {
-  const selectBg = useColorModeValue("white", "#1A202C")
-  const selectBorder = useColorModeValue("#E2E8F0", "#2A3142")
+  const selectBg = useColorModeValue("white", "#16171E")
+  const selectBorder = useColorModeValue("#E2E8F0", "#373744")
   const selectBorderHover = useColorModeValue("#CBD5E0", "#4A5568")
   const selectText = useColorModeValue("#1A202C", "#F7FAFC")
   const selectMuted = useColorModeValue("#718096", "#A0AEC0")
-  const selectMenuBg = useColorModeValue("white", "#171923")
+  const selectMenuBg = useColorModeValue("white", "#1A1B24")
   const selectOptionHover = useColorModeValue("#F7FAFC", "#222838")
   const selectOptionSelected = useColorModeValue("#E9DBFF", "#4F288D")
   const selectMultiBg = useColorModeValue("#EDF2F7", "#2D3748")

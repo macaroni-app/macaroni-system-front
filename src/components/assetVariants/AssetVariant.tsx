@@ -1,22 +1,8 @@
 import {
-  Badge,
-  Button,
-  Card,
-  CardBody,
-  Flex,
-  Grid,
-  GridItem,
-  Popover,
-  PopoverArrow,
-  PopoverBody,
-  PopoverContent,
-  PopoverTrigger,
-  Portal,
-  Text,
-  VStack,
-  useColorModeValue,
-  useDisclosure,
+  Menu, MenuButton, MenuList, MenuItem, MenuDivider, Portal, useColorModeValue, useDisclosure,
 } from "@chakra-ui/react"
+
+import { CheckIcon, DeleteIcon, EditIcon, NotAllowedIcon } from "@chakra-ui/icons"
 import ActionMenuButton from "../common/ActionMenuButton"
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
@@ -30,10 +16,12 @@ import { AlertColorScheme, AlertStatus } from "../../utils/enums"
 import { IAssetVariant } from "./types"
 
 interface Props {
+  baseName: string
+  values: string[]
   assetVariant: IAssetVariant
 }
 
-const AssetVariant = ({ assetVariant }: Props) => {
+const AssetVariant = ({ assetVariant, baseName, values }: Props) => {
   const navigate = useNavigate()
   const { checkRole } = useCheckRole()
   const { deleteAssetVariant } = useDeleteAssetVariant()
@@ -42,8 +30,7 @@ const AssetVariant = ({ assetVariant }: Props) => {
   const [isLoading, setIsLoading] = useState(false)
   const [deleteModal, setDeleteModal] = useState(false)
   const { isOpen, onOpen, onClose } = useDisclosure()
-  const secondaryTextColor = useColorModeValue("gray.600", "gray.300")
-  const valueTextColor = useColorModeValue("gray.700", "gray.100")
+  const danger = useColorModeValue("red.600", "red.300")
 
   const handleEdit = () => {
     navigate(`${assetVariant._id}/edit`)
@@ -86,106 +73,45 @@ const AssetVariant = ({ assetVariant }: Props) => {
     onClose()
   }
 
-  const baseAssetName =
-    typeof assetVariant.baseAsset === "string"
-      ? assetVariant.baseAsset
-      : assetVariant.baseAsset?.name
-  const valuesLabel = (assetVariant.values ?? [])
-    .map((value) => (typeof value === "string" ? value : value.name))
-    .filter(Boolean)
-    .join(", ")
-
   return (
-    <GridItem colSpan={5} mb={3}>
-      <Card variant="outline">
-        <CardBody>
-          <Grid templateColumns="repeat(6, 1fr)" gap={2} alignItems="center">
-            <GridItem colSpan={5}>
-              <Flex direction="column" gap={2}>
-                <Text fontSize="xl" align="start">
-                  {assetVariant.name}
-                </Text>
-                <Text fontSize="sm" color={secondaryTextColor}>
-                  Insumo base:{" "}
-                  <Text as="span" color={valueTextColor} fontWeight="medium">
-                    {baseAssetName ?? "-"}
-                  </Text>
-                </Text>
-                <Text fontSize="sm" color={secondaryTextColor}>
-                  Valores:{" "}
-                  <Text as="span" color={valueTextColor} fontWeight="medium">
-                    {valuesLabel || "-"}
-                  </Text>
-                </Text>
-                <Badge
-                  variant="subtle"
-                  colorScheme={assetVariant?.isActive ? "green" : "red"}
-                  alignSelf={"start"}
-                >
-                  {assetVariant?.isActive ? "Activo" : "Inactivo"}
-                </Badge>
-              </Flex>
-            </GridItem>
-            <GridItem colSpan={1} colStart={6} justifySelf="end">
-              {checkRole(ProfileBase.assetVariants.viewActions) && (
-                <Popover placement="bottom-start">
-                  <PopoverTrigger>
-                    <ActionMenuButton ariaLabel="Acciones de la variante de insumo" />
-                  </PopoverTrigger>
-                  <Portal>
-                    <PopoverContent width="3xs">
-                      <PopoverArrow />
-                      <PopoverBody p={0}>
-                        <VStack spacing={1} align="stretch">
-                          {checkRole(ProfileBase.assetVariants.edit) && (
-                            <Button
-                              onClick={handleEdit}
-                              variant={"blue"}
-                              colorScheme="blue"
-                              justifyContent={"start"}
-                              _hover={{ color: "purple", bg: "purple.100" }}
-                            >
-                              Editar
-                            </Button>
-                          )}
-                          {checkRole(ProfileBase.assetVariants.deactivate) && (
-                            <Button
-                              onClick={() => {
-                                setDeleteModal(false)
-                                onOpen()
-                              }}
-                              variant={"blue"}
-                              colorScheme="blue"
-                              justifyContent={"start"}
-                              _hover={{ color: "purple", bg: "purple.100" }}
-                            >
-                              {assetVariant.isActive ? "Desactivar" : "Activar"}
-                            </Button>
-                          )}
-                          {checkRole(ProfileBase.assetVariants.delete) && (
-                            <Button
-                              onClick={() => {
-                                setDeleteModal(true)
-                                onOpen()
-                              }}
-                              variant={"blue"}
-                              colorScheme="blue"
-                              justifyContent={"start"}
-                              _hover={{ color: "purple", bg: "purple.100" }}
-                            >
-                              Borrar
-                            </Button>
-                          )}
-                        </VStack>
-                      </PopoverBody>
-                    </PopoverContent>
-                  </Portal>
-                </Popover>
-              )}
-            </GridItem>
-          </Grid>
-        </CardBody>
-      </Card>
+    <>
+      <tr>
+        <td className="asset-name">{assetVariant.name}</td>
+        <td className="asset-category">{baseName || "—"}</td>
+        <td className="variant-values">{values.join(", ") || "—"}</td>
+        <td className="asset-state" data-active={Boolean(assetVariant.isActive)}>
+          {assetVariant.isActive ? "Activa" : "Inactiva"}
+        </td>
+        {checkRole(ProfileBase.assetVariants.viewActions) && <td className="asset-actions">
+          <Menu placement="bottom-end" isLazy>
+            <MenuButton as={ActionMenuButton} ariaLabel={`Acciones de ${assetVariant.name}`}
+              boxSize="38px" bg="appAccentSoft" color="appAccent" borderColor="appBorder"
+              _hover={{ borderColor: "appAccent" }} _expanded={{ borderColor: "appAccent" }} />
+            <Portal>
+              <MenuList minW="12rem" p={1.5} bg="appSurfaceAlt" borderColor="appBorder" borderRadius="xl" boxShadow="xl"
+                sx={{ "& [role=menuitem]": { bg: "transparent", borderRadius: "md", minH: "40px", fontWeight: 500 },
+                  "& [role=menuitem]:is(:hover,:focus)": { bg: "appAccentSoft" } }}>
+                {checkRole(ProfileBase.assetVariants.edit) && (
+                  <MenuItem icon={<EditIcon />} onClick={handleEdit}>Editar variante</MenuItem>
+                )}
+                {checkRole(ProfileBase.assetVariants.deactivate) && (
+                  <MenuItem icon={assetVariant.isActive ? <NotAllowedIcon /> : <CheckIcon />}
+                    onClick={() => { setDeleteModal(false); onOpen() }}>
+                    {assetVariant.isActive ? "Desactivar variante" : "Activar variante"}
+                  </MenuItem>
+                )}
+                {checkRole(ProfileBase.assetVariants.delete) && (
+                  <>
+                    <MenuDivider my={1} borderColor="appBorder" />
+                    <MenuItem icon={<DeleteIcon />} color={danger}
+                      onClick={() => { setDeleteModal(true); onOpen() }}>Eliminar variante</MenuItem>
+                  </>
+                )}
+              </MenuList>
+            </Portal>
+          </Menu>
+        </td>}
+      </tr>
       <CustomModal
         deleteModal={deleteModal}
         handleChangeIsActive={handleChangeIsActive}
@@ -197,7 +123,7 @@ const AssetVariant = ({ assetVariant }: Props) => {
         modelName={"variante de insumo"}
         key={assetVariant._id}
       />
-    </GridItem>
+    </>
   )
 }
 

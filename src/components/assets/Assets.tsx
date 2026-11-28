@@ -1,240 +1,44 @@
-// libs
+import { useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { ChangeEvent, useState } from "react"
-
-// custom hooks
+import { Input, InputGroup, InputLeftElement, Skeleton } from "@chakra-ui/react"
+import { SearchIcon } from "@chakra-ui/icons"
 import { useAssets } from "../../hooks/useAssets"
 import { useError } from "../../hooks/useError"
 import { useCheckRole } from "../../hooks/useCheckRole"
-
-// types
 import { IAssetFullCategory } from "./types"
-
-// styles
-import {
-  Grid,
-  GridItem,
-  Card,
-  CardBody,
-  Flex,
-  Spacer,
-  Text,
-  Stack,
-  Skeleton,
-  FormControl,
-  Input,
-} from "@chakra-ui/react"
-
-// components
 import Asset from "./Asset"
-// import Dashboard from "../reports/Dashboard"
 import WithoutResults from "../common/WithoutResults"
 import NewRecordPanel from "../common/NewRecordPanel"
-
 import ProfileBase from "../common/permissions"
+import "./Assets.css"
 
-const Assets = (): JSX.Element => {
-  const [searchValue, setSearchValue] = useState<string>("")
-
-  const { checkRole } = useCheckRole()
-
-  const { throwError } = useError()
-
+export default function Assets() {
+  const [search, setSearch] = useState("")
   const navigate = useNavigate()
-
-  const queryAssets = useAssets({})
-
-  if (queryAssets.isError) {
-    throwError(queryAssets.error)
+  const { throwError } = useError()
+  const { checkRole } = useCheckRole()
+  const query = useAssets({})
+  if (query.isError) {
+    throwError(query.error)
+    return null
   }
+  if (query.isLoading) return <Skeleton mt={5} height="8rem" />
 
-  const handleAddAsset = () => {
-    navigate("add")
-  }
-
-  const handleSetSearchValue = (e: ChangeEvent<HTMLInputElement>) => {
-    setSearchValue(e.target.value)
-  }
-
-  const assets = queryAssets?.data as IAssetFullCategory[]
-
-  const assetList = assets
-    ?.filter((asset) => {
-      if (asset.name !== undefined) {
-        return asset.name.toLowerCase().includes(searchValue.toLowerCase())
-      }
-    })
-    ?.map((asset) => {
-      if (asset._id !== undefined && asset.createdAt !== undefined) {
-        return <Asset key={asset?._id + asset?.createdAt} asset={asset} />
-      }
-    })
-
-  const numberColumn = checkRole(ProfileBase.assets.viewActions) ? 5 : 4
-
-  return (
-    <>
-      {queryAssets?.isLoading && (
-        <Card variant="outline" mt={5} mb={3}>
-          <CardBody>
-            <Stack>
-              <Skeleton height="20px" />
-              <Skeleton height="20px" />
-              <Skeleton height="20px" />
-            </Stack>
-          </CardBody>
-        </Card>
-      )}
-
-      {/* {!queryProducts?.isError && !queryProducts?.isLoading && (
-        <Dashboard queryProducts={queryProducts} />
-      )} */}
-      {!queryAssets?.isError && !queryAssets?.isLoading && (
-        <>
-          <NewRecordPanel
-            handleAddRecord={handleAddAsset}
-            noRecords={assetList?.length}
-            title="insumos"
-            buttonLabel="Nuevo insumo"
-            roles={ProfileBase.assets.create}
-          />
-          <Card variant="outline" mt={5} mb={3}>
-            <CardBody>
-              <Flex>
-                <FormControl>
-                  <Input
-                    name="searchValue"
-                    type="text"
-                    value={searchValue}
-                    onChange={(e) => handleSetSearchValue(e)}
-                    placeholder="Buscar insumo ..."
-                    required
-                  />
-                </FormControl>
-              </Flex>
-            </CardBody>
-          </Card>
-        </>
-      )}
-
-      {queryAssets?.isLoading && (
-        <>
-          <Card variant="filled" mb={3}>
-            <CardBody>
-              <Flex>
-                <Spacer />
-                <Skeleton
-                  width={"170px"}
-                  startColor="purple.500"
-                  endColor="purple.300"
-                  height="40px"
-                  borderRadius={"5px"}
-                />
-              </Flex>
-            </CardBody>
-          </Card>
-          <Card variant="outline" mb={3} mt={5}>
-            <CardBody>
-              <Stack>
-                <Skeleton height="10px" />
-                <Skeleton height="10px" />
-                <Skeleton height="10px" />
-              </Stack>
-            </CardBody>
-          </Card>
-          <Card variant="outline" mb={3}>
-            <CardBody>
-              <Stack>
-                <Skeleton height="10px" />
-                <Skeleton height="10px" />
-                <Skeleton height="10px" />
-              </Stack>
-            </CardBody>
-          </Card>
-          <Card variant="outline" mb={3}>
-            <CardBody>
-              <Stack>
-                <Skeleton height="10px" />
-                <Skeleton height="10px" />
-                <Skeleton height="10px" />
-              </Stack>
-            </CardBody>
-          </Card>
-          <Card variant="outline" mb={3}>
-            <CardBody>
-              <Stack>
-                <Skeleton height="10px" />
-                <Skeleton height="10px" />
-                <Skeleton height="10px" />
-              </Stack>
-            </CardBody>
-          </Card>
-          <Card variant="outline" mb={3}>
-            <CardBody>
-              <Stack>
-                <Skeleton height="10px" />
-                <Skeleton height="10px" />
-                <Skeleton height="10px" />
-              </Stack>
-            </CardBody>
-          </Card>
-        </>
-      )}
-
-      {!queryAssets?.isError &&
-        queryAssets?.data?.length !== undefined &&
-        queryAssets?.data?.length > 0 &&
-        !queryAssets?.isLoading && (
-          <Grid mt={5}>
-            <GridItem display={{ base: "none", md: "block" }}>
-              <Card variant="outline" mb={3}>
-                <CardBody>
-                  <Grid
-                    templateColumns={`repeat(${numberColumn}, 1fr)`}
-                    gap={2}
-                    alignItems={"center"}
-                  >
-                    <GridItem>
-                      <Flex direction="column" gap={2}>
-                        <Text fontWeight="bold">Insumo</Text>
-                      </Flex>
-                    </GridItem>
-                    <GridItem>
-                      <Flex direction="column" gap={2} placeItems={"center"}>
-                        <Text fontWeight="bold">Estado</Text>
-                      </Flex>
-                    </GridItem>
-                    <GridItem>
-                      <Flex direction="column" gap={2} placeItems={"center"}>
-                        <Text fontWeight="bold">Categoria</Text>
-                      </Flex>
-                    </GridItem>
-                    <GridItem>
-                      <Flex direction="column" gap={2} placeItems={"center"}>
-                        <Text fontWeight="bold">Precio de costo</Text>
-                      </Flex>
-                    </GridItem>
-                    {checkRole(ProfileBase.assets.viewActions) && (
-                      <GridItem>
-                        <Flex direction="column" gap={2} placeItems={"end"}>
-                          <Text fontWeight="bold">Acciones</Text>
-                        </Flex>
-                      </GridItem>
-                    )}
-                  </Grid>
-                </CardBody>
-              </Card>
-            </GridItem>
-            <GridItem>{assetList}</GridItem>
-          </Grid>
-        )}
-      {!queryAssets?.isError &&
-        queryAssets?.data?.length === 0 &&
-        !queryAssets?.isLoading && (
-          <WithoutResults text={"No hay insumos cargados."} />
-        )}
-    </>
-  )
+  const assets = (query.data ?? []) as IAssetFullCategory[]
+  const term = search.trim().toLocaleLowerCase()
+  const visible = assets.filter(asset => asset._id && (asset.name ?? "").toLocaleLowerCase().includes(term))
+  return <section className="asset-list">
+    <NewRecordPanel title="insumos" buttonLabel="Nuevo insumo" roles={ProfileBase.assets.create}
+      noRecords={visible.length} handleAddRecord={() => navigate("add")}
+      toolbar={<InputGroup className="asset-search">
+        <InputLeftElement pointerEvents="none"><SearchIcon aria-hidden="true" /></InputLeftElement>
+        <Input type="search" aria-label="Buscar insumo" placeholder="Buscar insumo"
+          value={search} onChange={event => setSearch(event.target.value)} />
+      </InputGroup>} />
+    {visible.length > 0 ? <div className="asset-table"><table aria-label="Insumos">
+      <thead><tr><th>Insumo</th><th>Categoría</th><th>Estado</th><th className="asset-cost">Costo</th>
+        {checkRole(ProfileBase.assets.viewActions) && <th aria-label="Acciones" />}</tr></thead>
+      <tbody>{visible.map(asset => <Asset key={asset._id} asset={asset} />)}</tbody>
+    </table></div> : <WithoutResults text={assets.length ? "No se encontraron insumos." : "No hay insumos cargados."} />}
+  </section>
 }
-
-export default Assets

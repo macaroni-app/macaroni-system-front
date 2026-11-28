@@ -1,10 +1,14 @@
+import type { ReactNode } from "react"
 import { AddIcon } from "@chakra-ui/icons"
-import { Button, Card, CardBody, Stack, Text, useColorModeValue } from "@chakra-ui/react"
+import { Badge, Button, Heading, Stack } from "@chakra-ui/react"
 
 import { useCheckRole } from "../../hooks/useCheckRole"
 
 interface Props {
+  toolbar?: ReactNode
+  countLabel?: string
   noRecords: number
+  shortcut?: string
   buttonLabel: string
   title: string
   handleAddRecord: () => void
@@ -14,8 +18,11 @@ interface Props {
 }
 
 const NewRecordPanel = ({
+  toolbar,
   noRecords,
+  countLabel,
   buttonLabel,
+  shortcut,
   title,
   handleAddRecord,
   roles,
@@ -23,62 +30,50 @@ const NewRecordPanel = ({
   handleAddBulkRecords,
 }: Props) => {
   const { checkRole } = useCheckRole()
-  const panelBg = useColorModeValue("#373E68", "#151824")
-  const panelBorder = useColorModeValue("#373E68", "#2A3142")
 
   return (
-    <Card
-      bg={panelBg}
-      borderColor={panelBorder}
-      variant="outline"
-      mt={5}
-      mb={3}
-    >
-      <CardBody>
-        <Stack spacing={4}>
-          <Text
-            color={"white"}
-            fontWeight={"bold"}
-            fontSize={{ base: "2xl", md: "medium" }}
-            lineHeight={{ base: "short", md: "normal" }}
-          >
-            {noRecords} {title}
-          </Text>
-          {checkRole(roles) && (
-            <Stack
-              direction={{ base: "column", md: "row" }}
-              spacing={3}
-              align={{ base: "stretch", md: "center" }}
-              justify={{ base: "stretch", md: "flex-end" }}
-            >
-              {showBulkBtn !== undefined &&
-                showBulkBtn &&
-                handleAddBulkRecords !== undefined && (
-                  <Button
-                    onClick={() => handleAddBulkRecords()}
-                    colorScheme="blue"
-                    size={{ base: "md", md: "md" }}
-                    width={{ base: "100%", md: "auto" }}
-                    leftIcon={<AddIcon boxSize={3} />}
-                  >
-                    Masivo
-                  </Button>
-                )}
+    <Stack className="page-heading" mt={6} mb={5} direction={{ base: "column", lg: "row" }} spacing={4}
+      align={{ base: "stretch", lg: "center" }} justify="space-between">
+      <Stack direction={{ base: countLabel ? "column" : "row", md: "row" }} align={{ base: countLabel ? "start" : "center", md: "center" }} spacing={{ base: 1, md: 3 }}>
+        <Heading as="h1" size={{ base: "lg", md: "xl" }}>{title.charAt(0).toUpperCase() + title.slice(1)}</Heading>
+        <Badge data-visible-count={countLabel ? true : undefined} colorScheme="brand" borderRadius="full" px={2.5} py={0.5}
+          aria-label={countLabel ?? `${noRecords} registros`}>{countLabel ?? noRecords}</Badge>
+      </Stack>
+      <div className="heading-tools">{toolbar}
+      {checkRole(roles) && (
+        <Stack className="page-actions"
+          direction={{ base: "column", md: "row" }}
+          spacing={3}
+          align={{ base: "stretch", md: "center" }}
+          justify={{ base: "stretch", md: "flex-end" }}
+        >
+          {showBulkBtn !== undefined &&
+            showBulkBtn &&
+            handleAddBulkRecords !== undefined && (
               <Button
-                onClick={() => handleAddRecord()}
-                colorScheme="purple"
-                variant="solid"
+                onClick={() => handleAddBulkRecords()}
+                colorScheme="brand"
+                variant="outline"
                 size={{ base: "md", md: "md" }}
                 width={{ base: "100%", md: "auto" }}
                 leftIcon={<AddIcon boxSize={3} />}
               >
-                {buttonLabel}
+                Masivo
               </Button>
-            </Stack>
-          )}
+            )}
+          <Button
+            onClick={() => handleAddRecord()}
+            colorScheme="brand"
+            variant="solid"
+            size={{ base: "md", md: "md" }}
+            width={{ base: "100%", md: "auto" }}
+            leftIcon={<AddIcon boxSize={3} />}
+          >
+            {buttonLabel}{shortcut && <kbd className="shortcut">{shortcut}</kbd>}
+          </Button>
         </Stack>
-      </CardBody>
-    </Card>
+      )}</div>
+    </Stack>
   )
 }
 

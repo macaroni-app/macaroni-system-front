@@ -1,5 +1,4 @@
 import {
-  Badge,
   Button,
   Grid,
   Card,
@@ -13,7 +12,6 @@ import {
   StatHelpText,
   StatLabel,
   StatNumber,
-  Text,
 } from "@chakra-ui/react";
 
 import { useMemo, useState } from "react";
@@ -29,12 +27,16 @@ import { useInventories } from "../../hooks/useInventories";
 import { IInventoryFullRelated } from "./types";
 // import { useError } from "../../hooks/useError"
 
+import { useCheckRole } from "../../hooks/useCheckRole"
 import ProfileBase from "../common/permissions";
 
 const Inventories = (): JSX.Element => {
   const queryInventories = useInventories({});
+  const [category, setCategory] = useState("")
+  const [search, setSearch] = useState("")
   const [showOnlyReserved, setShowOnlyReserved] = useState(false)
 
+  const { checkRole } = useCheckRole()
   const navigate = useNavigate();
 
   // const { throwError } = useError()
@@ -49,14 +51,12 @@ const Inventories = (): JSX.Element => {
 
   const inventories = queryInventories?.inventories as IInventoryFullRelated[];
   const filteredInventories = useMemo(() => {
-    if (!showOnlyReserved) {
-      return inventories
-    }
-
-    return inventories?.filter(
-      (inventory) => Number(inventory.quantityReserved ?? 0) > 0,
-    )
-  }, [inventories, showOnlyReserved])
+    const term = search.trim().toLocaleLowerCase()
+    return inventories?.filter(item =>
+      (!category || item.asset?.category?.name === category) &&
+      (!showOnlyReserved || Number(item.quantityReserved ?? 0) > 0) &&
+      [item.asset?.name, item.assetVariant?.name].some(name => !term || name?.toLocaleLowerCase().includes(term)))
+  }, [inventories, showOnlyReserved, search, category])
 
   const inventorySummary = useMemo(() => {
     return (inventories ?? []).reduce(
@@ -175,7 +175,7 @@ const Inventories = (): JSX.Element => {
         <NewRecordPanel
           handleAddRecord={handleAddInventory}
           noRecords={filteredInventories?.length}
-          title="inventarios"
+          title="Inventario"
           buttonLabel="Nuevo inventario"
           roles={ProfileBase.inventories.create}
         />
@@ -183,8 +183,15 @@ const Inventories = (): JSX.Element => {
 
       {!queryInventories?.isError && !queryInventories?.isLoading && (
         <>
-          <Grid templateColumns="repeat(12, 1fr)" gap={3} mb={3}>
-            <GridItem colSpan={{ base: 12, md: 6, lg: 3 }}>
+          <div className="inventory-tabs"><strong>Existencias</strong>{checkRole(ProfileBase.inventoryTransactions.view) &&
+            <Button variant="ghost" onClick={() => navigate("/inventoryTransactions")}>Movimientos</Button>}</div>
+          <div className="list-toolbar"><input type="search" aria-label="Buscar insumo o variante" placeholder="Buscar insumo o variante" value={search} onChange={e => setSearch(e.target.value)} />
+            <select aria-label="Categoría de insumo" value={category} onChange={e => setCategory(e.target.value)}><option value="">Todas las categorías</option>{Array.from(new Set((inventories ?? []).map(item => item.asset?.category?.name).filter(Boolean))).map(name => <option key={name} value={name}>{name}</option>)}</select>
+            <select aria-label="Filtrar reservas" value={showOnlyReserved ? "reserved" : "all"} onChange={e => setShowOnlyReserved(e.target.value === "reserved")}>
+              <option value="all">Todas las existencias</option><option value="reserved">Solo con reserva</option></select></div>
+          <details className="stock-summary"><summary>Resumen de stock</summary>
+          <Grid templateColumns="repeat(12, minmax(0, 1fr))" gap={3} mb={3}>
+            <GridItem colSpan={{ base: 6, lg: 3 }}>
               <Card variant="outline">
                 <CardBody>
                   <Stat>
@@ -195,7 +202,7 @@ const Inventories = (): JSX.Element => {
                 </CardBody>
               </Card>
             </GridItem>
-            <GridItem colSpan={{ base: 12, md: 6, lg: 3 }}>
+            <GridItem colSpan={{ base: 6, lg: 3 }}>
               <Card variant="outline">
                 <CardBody>
                   <Stat>
@@ -208,7 +215,7 @@ const Inventories = (): JSX.Element => {
                 </CardBody>
               </Card>
             </GridItem>
-            <GridItem colSpan={{ base: 12, md: 6, lg: 3 }}>
+            <GridItem colSpan={{ base: 6, lg: 3 }}>
               <Card variant="outline">
                 <CardBody>
                   <Stat>
@@ -221,7 +228,7 @@ const Inventories = (): JSX.Element => {
                 </CardBody>
               </Card>
             </GridItem>
-            <GridItem colSpan={{ base: 12, md: 6, lg: 3 }}>
+            <GridItem colSpan={{ base: 6, lg: 3 }}>
               <Card variant="outline">
                 <CardBody>
                   <Stat>
@@ -234,32 +241,15 @@ const Inventories = (): JSX.Element => {
             </GridItem>
           </Grid>
 
-          <Card variant="outline" mb={3}>
-            <CardBody>
-              <Flex justifyContent="space-between" alignItems="center" wrap="wrap" gap={3}>
-                <Flex alignItems="center" gap={2} wrap="wrap">
-                  <Text fontWeight="bold">Vista de reservas</Text>
-                  {showOnlyReserved && (
-                    <Badge colorScheme="orange">Solo con reserva</Badge>
-                  )}
-                </Flex>
-                <Button
-                  variant={showOnlyReserved ? "solid" : "outline"}
-                  colorScheme="orange"
-                  onClick={() => setShowOnlyReserved((currentValue) => !currentValue)}
-                >
-                  {showOnlyReserved ? "Ver todos" : "Solo con reserva"}
-                </Button>
-              </Flex>
-            </CardBody>
-          </Card>
+          </details>
+          <h2 className="list-title">Stock por insumo y variante</h2>
         </>
       )}
 
       {!queryInventories?.isError &&
         filteredInventories?.length !== undefined &&
         filteredInventories?.length > 0 &&
-        !queryInventories?.isLoading && <Grid>{inventoryList}</Grid>}
+        !queryInventories?.isLoading && <div className="record-list"><div className="inventory-row row-labels"><span>Insumo</span><span>Variante</span><span>Disponible</span><span>Reservado</span><span>Físico</span><span></span></div>{inventoryList}</div>}
       {!queryInventories?.isError &&
         filteredInventories?.length === 0 &&
         !queryInventories?.isLoading && (

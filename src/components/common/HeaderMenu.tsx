@@ -1,10 +1,9 @@
+import NavigationIcon from "./NavigationIcon"
 import {
   AddIcon,
-  CalendarIcon,
+  ChevronDownIcon,
   HamburgerIcon,
-  InfoIcon,
   MoonIcon,
-  RepeatIcon,
   SunIcon,
 } from "@chakra-ui/icons"
 import {
@@ -19,12 +18,6 @@ import {
   DrawerOverlay,
   Flex,
   HStack,
-  Icon,
-  Menu,
-  MenuButton,
-  MenuDivider,
-  MenuItem,
-  MenuList,
   SimpleGrid,
   Text,
   VStack,
@@ -49,7 +42,7 @@ type NavigationItem = {
 
 const navigationItems: NavigationItem[] = [
   {
-    label: "Informes",
+    label: "Tablero",
     path: "/",
     permission: ProfileBase.home.view,
   },
@@ -99,17 +92,17 @@ const navigationItems: NavigationItem[] = [
     permission: ProfileBase.assetVariants.view,
   },
   {
-    label: "Inventarios",
+    label: "Inventario",
     path: "/inventories",
     permission: ProfileBase.inventories.view,
   },
   {
-    label: "Historial inventario",
+    label: "Historial de inventario",
     path: "/inventoryTransactions",
     permission: ProfileBase.inventoryTransactions.view,
   },
   {
-    label: "Categorias",
+    label: "Categorías",
     path: "/categories",
     permission: ProfileBase.categories.view,
   },
@@ -124,7 +117,7 @@ const navigationItems: NavigationItem[] = [
     permission: ProfileBase.clients.view,
   },
   {
-    label: "Métodos de pagos",
+    label: "Métodos de pago",
     path: "/paymentMethods",
     permission: ProfileBase.paymentMethods.view,
   },
@@ -143,6 +136,13 @@ const navigationItems: NavigationItem[] = [
     path: "/users",
     permission: ProfileBase.users.view,
   },
+]
+
+const primaryPaths = ["/", "/sales", "/orderRequests", "/inventories", "/products", "/clients"]
+const sections = [
+  { label: "Catálogo", paths: ["/categories", "/productTypes", "/variantAttributes", "/variantAttributeValues"] },
+  { label: "Stock", paths: ["/assets", "/assetVariants", "/inventoryTransactions"] },
+  { label: "Administración", paths: ["/paymentMethods", "/fixedCosts", "/businesses", "/users"] },
 ]
 
 const HeaderMenu = (): JSX.Element => {
@@ -168,15 +168,9 @@ const HeaderMenu = (): JSX.Element => {
   const allowedItems = navigationItems.filter((item) =>
     checkRole(item.permission)
   )
-  const hiddenDesktopPaths = ["/sales/add", "/orderRequests/add"]
-  const desktopItems = allowedItems.filter(
-    (item) => !hiddenDesktopPaths.includes(item.path)
-  )
-  const mobileDrawerItems = allowedItems.filter(
-    (item) => !hiddenDesktopPaths.includes(item.path)
-  )
-  const desktopPrimaryItems = desktopItems.slice(0, 5)
-  const desktopSecondaryItems = desktopItems.slice(5)
+  const itemsForPaths = (paths: string[]) =>
+    paths.flatMap(path => allowedItems.filter(item => item.path === path))
+  const primaryItems = itemsForPaths(primaryPaths)
   const activeItemPath = [...allowedItems]
     .sort((current, next) => next.path.length - current.path.length)
     .find((item) => {
@@ -201,33 +195,28 @@ const HeaderMenu = (): JSX.Element => {
   const isActive = (path: string) => {
     return activeItemPath === path
   }
-  const hasActiveSecondaryItem = desktopSecondaryItems.some((item) =>
-    isActive(item.path)
-  )
-  const isUserProfileActive = location.pathname === `/users/${auth.id}/details`
-  const isMoreActive = hasActiveSecondaryItem || isUserProfileActive
+  const profilePath = `/users/${auth.id}/details`
+  const isUserProfileActive = location.pathname === profilePath
   const canCreateSale = checkRole(ProfileBase.sales.create)
   const isCreateSaleActive = isActive("/sales/add")
   const isMobileMenuActive =
     drawer.isOpen ||
     isUserProfileActive ||
-    allowedItems.some((item) => {
-      return (
-        !["/", "/sales", "/orderRequests", "/sales/add"].includes(item.path) &&
-        isActive(item.path)
-      )
-    })
+    !["/", "/sales", "/sales/add", "/orderRequests", "/orderRequests/add"].includes(activeItemPath ?? "")
 
   const renderNavButton = (item: NavigationItem) => {
-    const active = isActive(item.path)
+    const active = isActive(item.path) || location.pathname.startsWith(item.path + "/")
 
     return (
       <Button
         key={item.path}
-        size="sm"
-        variant={active ? "solid" : "ghost"}
-        colorScheme={active ? "purple" : "gray"}
-        color={active ? undefined : inactiveColor}
+        justifyContent="flex-start"
+        leftIcon={<NavigationIcon path={item.path} />}
+        aria-current={active ? "page" : undefined}
+        bg={active ? "#79448b" : "transparent"}
+        color="white"
+        _hover={{ bg: "whiteAlpha.200" }}
+        _active={{ bg: "whiteAlpha.300" }}
         onClick={() => goTo(item.path)}
         whiteSpace="nowrap"
       >
@@ -254,12 +243,44 @@ const HeaderMenu = (): JSX.Element => {
     )
   }
 
+  const renderSections = () => sections.map(({ label, paths }) => {
+    const items = itemsForPaths(paths)
+    if (!items.length) return null
+    const active = !isUserProfileActive && items.some(item => isActive(item.path))
+    return (
+      <details className="nav-section" key={label + location.pathname} open={active}>
+        <summary>{label}<ChevronDownIcon aria-hidden="true" /></summary>
+        <div className="nav-links">
+          {items.map(item => (
+            <button type="button" key={item.path} onClick={() => goTo(item.path)}
+              aria-current={active && isActive(item.path) ? "page" : undefined}>
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </details>
+    )
+  })
+
+  const renderAccount = () => (
+    <details className="nav-section nav-account" key={profilePath + location.pathname} open={isUserProfileActive}>
+      <summary>
+        <span className="account-initials" aria-hidden="true">{auth.firstName?.[0]}{auth.lastName?.[0]}</span>
+        Mi cuenta<ChevronDownIcon aria-hidden="true" />
+      </summary>
+      <div className="nav-links">
+        <button type="button" aria-current={isUserProfileActive ? "page" : undefined} onClick={() => goTo(profilePath)}>Mi perfil</button>
+        <button type="button" onClick={toggleColorMode}>{colorModeIcon} {colorModeLabel}</button>
+        <button type="button" onClick={handleLogout}>Salir</button>
+      </div>
+    </details>
+  )
+
   const renderMobileTab = (
     label: string,
-    path: string,
-    icon: typeof InfoIcon
+    path: string
   ) => {
-    const active = isActive(path)
+    const active = isActive(path) || (path === "/orderRequests" && isActive("/orderRequests/add"))
 
     return (
       <Button
@@ -268,13 +289,14 @@ const HeaderMenu = (): JSX.Element => {
         h="58px"
         px={1}
         borderRadius="18px"
-        variant={active ? "solid" : "ghost"}
-        colorScheme={active ? "purple" : "gray"}
-        color={active ? undefined : inactiveColor}
+        aria-current={active ? "page" : undefined}
+        variant="ghost"
+        bg={active ? "appAccentSoft" : undefined}
+        color={active ? "appAccent" : inactiveColor}
         onClick={() => goTo(path)}
       >
         <VStack spacing={1}>
-          <Icon as={icon} boxSize={4} />
+          <NavigationIcon path={path} />
           <Text fontSize="10px" fontWeight="bold" lineHeight={1} noOfLines={1}>
             {label}
           </Text>
@@ -286,69 +308,45 @@ const HeaderMenu = (): JSX.Element => {
   return (
     <>
       <Flex
-        display={{ base: "none", md: "flex" }}
-        alignItems="center"
+        flex={1}
+        minH={0}
+        as="nav"
+        aria-label="Navegación principal"
+        display={{ base: "none", lg: "flex" }}
+        direction="column"
+        align="stretch"
         gap={2}
-        flexWrap="nowrap"
-        justifyContent="flex-end"
         w="100%"
       >
-        {desktopPrimaryItems.map(renderNavButton)}
-        <Menu>
-          <MenuButton
-            as={Button}
-            size="sm"
-            variant={isMoreActive ? "solid" : "outline"}
-            colorScheme={isMoreActive ? "purple" : "gray"}
-            rightIcon={<HamburgerIcon />}
-            whiteSpace="nowrap"
-          >
-            Más
-          </MenuButton>
-          <MenuList>
-            {desktopSecondaryItems.length > 0 && (
-              <>
-                {desktopSecondaryItems.map((item) => (
-                  <MenuItem key={item.path} onClick={() => goTo(item.path)}>
-                    {item.label}
-                  </MenuItem>
-                ))}
-                <MenuDivider />
-              </>
-            )}
-            <MenuItem icon={colorModeIcon} onClick={toggleColorMode}>
-              {colorModeLabel}
-            </MenuItem>
-            <MenuDivider />
-            <MenuItem onClick={() => goTo(`/users/${auth.id}/details`)}>
-              {auth.firstName} {auth.lastName}
-            </MenuItem>
-            <MenuItem onClick={() => handleLogout()}>Salir</MenuItem>
-          </MenuList>
-        </Menu>
+        <Box minH={0} overflowY="auto" flex="1" className="nav-scroll">
+          <VStack align="stretch" spacing={1}>{primaryItems.map(renderNavButton)}</VStack>
+          <Divider my={3} />
+          {renderSections()}
+        </Box>
+        {renderAccount()}
       </Flex>
 
-      <Box display={{ base: "block", md: "none" }}>
-        <HStack
+      <Box display={{ base: "block", lg: "none" }}>
+        <HStack className="mobile-nav"
           position="fixed"
-          left={3}
-          right={3}
-          bottom={3}
+          left={0}
+          right={0}
+          bottom={0} pb="env(safe-area-inset-bottom)"
           zIndex="docked"
           spacing={1}
-          maxW="420px"
+          w="100%"
           mx="auto"
           bg={mobileSurface}
           border="1px solid"
           borderColor={borderColor}
-          borderRadius="24px"
+          borderRadius="0"
           boxShadow="0 16px 40px rgba(15, 23, 42, 0.2)"
           px={2}
           py={2}
           justifyContent="space-between"
         >
-          {renderMobileTab("Inicio", "/", InfoIcon)}
-          {renderMobileTab("Ventas", "/sales", RepeatIcon)}
+          {primaryItems.some(item => item.path === "/") && renderMobileTab("Inicio", "/")}
+          {primaryItems.some(item => item.path === "/sales") && renderMobileTab("Ventas", "/sales")}
           {canCreateSale && (
             <Button
               aria-label="Crear nueva venta"
@@ -366,7 +364,7 @@ const HeaderMenu = (): JSX.Element => {
                 w="46px"
                 h="46px"
                 borderRadius="full"
-                bg="purple.500"
+                bg="#7416c4"
                 color="white"
                 boxShadow="0 14px 30px rgba(128, 90, 213, 0.35)"
                 transform={isCreateSaleActive ? "translateY(-2px)" : undefined}
@@ -375,16 +373,17 @@ const HeaderMenu = (): JSX.Element => {
               </Flex>
             </Button>
           )}
-          {renderMobileTab("Pedidos", "/orderRequests", CalendarIcon)}
+          {primaryItems.some(item => item.path === "/orderRequests") && renderMobileTab("Pedidos", "/orderRequests")}
           <Button
             flex={1}
             minW={0}
             h="58px"
             px={1}
             borderRadius="18px"
-            colorScheme={isMobileMenuActive ? "purple" : "gray"}
-            color={isMobileMenuActive ? undefined : inactiveColor}
-            variant={isMobileMenuActive ? "solid" : "ghost"}
+            aria-expanded={drawer.isOpen}
+            bg={isMobileMenuActive ? "appAccentSoft" : undefined}
+            color={isMobileMenuActive ? "appAccent" : inactiveColor}
+            variant="ghost"
             onClick={drawer.onOpen}
           >
             <VStack spacing={1}>
@@ -395,7 +394,7 @@ const HeaderMenu = (): JSX.Element => {
                 lineHeight={1}
                 noOfLines={1}
               >
-                Más
+                Menú
               </Text>
             </VStack>
           </Button>
@@ -407,55 +406,23 @@ const HeaderMenu = (): JSX.Element => {
           onClose={drawer.onClose}
         >
           <DrawerOverlay />
-          <DrawerContent
+          <DrawerContent maxH="85dvh"
             borderTopRadius="28px"
             bg={surfaceColor}
             pb="calc(env(safe-area-inset-bottom) + 16px)"
           >
             <DrawerCloseButton />
-            <DrawerHeader pt={6}>Más opciones</DrawerHeader>
+            <DrawerHeader pt={6}>Menú</DrawerHeader>
             <DrawerBody>
               <VStack alignItems="stretch" spacing={4}>
                 <SimpleGrid columns={2} spacing={2}>
-                  {mobileDrawerItems.map(renderDrawerButton)}
+                  {primaryItems.map(renderDrawerButton)}
                 </SimpleGrid>
 
                 <Divider />
 
-                <VStack alignItems="stretch" spacing={2}>
-                  <Button
-                    justifyContent="flex-start"
-                    leftIcon={colorMode === "light" ? <MoonIcon /> : <SunIcon />}
-                    minH="44px"
-                    variant="outline"
-                    onClick={toggleColorMode}
-                  >
-                    {colorModeLabel}
-                  </Button>
-                  <Button
-                    justifyContent="flex-start"
-                    minH="44px"
-                    variant={
-                      isActive(`/users/${auth.id}/details`) ? "solid" : "ghost"
-                    }
-                    colorScheme={
-                      isActive(`/users/${auth.id}/details`)
-                        ? "purple"
-                        : "gray"
-                    }
-                    onClick={() => goTo(`/users/${auth.id}/details`)}
-                  >
-                    {auth.firstName} {auth.lastName}
-                  </Button>
-                  <Button
-                    justifyContent="flex-start"
-                    minH="44px"
-                    variant="outline"
-                    onClick={() => handleLogout()}
-                  >
-                    Salir
-                  </Button>
-                </VStack>
+                <Box>{renderSections()}</Box>
+                {renderAccount()}
               </VStack>
             </DrawerBody>
           </DrawerContent>

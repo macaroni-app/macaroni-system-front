@@ -12,32 +12,18 @@ import { Credentials } from "../../services/types";
 import { IUserContext } from "../../context/types";
 
 // services
+import { finishPendingRefresh } from "../../services/session";
 import loginService from "../../services/login";
 
 // custom hooks
 import { useAuthContext } from "../../hooks/useAuthContext";
 
 import {
-  Grid,
-  GridItem,
-  Button,
-  Card,
-  CardBody,
-  // Image,
-  FormLabel,
-  FormControl,
-  FormErrorMessage,
-  Input,
-  VStack,
-  StackDivider,
-  InputGroup,
-  CardHeader,
-  Heading,
-  InputRightElement,
-  IconButton,
+  Button, FormControl, FormErrorMessage, FormLabel, IconButton, Input, InputGroup, InputRightElement,
 } from "@chakra-ui/react";
+import "./Login.css";
 import { jwtDecode } from "jwt-decode";
-import { ViewIcon, ViewOffIcon } from "@chakra-ui/icons";
+import { ArrowForwardIcon, ViewIcon, ViewOffIcon } from "@chakra-ui/icons";
 
 import { useMessage } from "../../hooks/useMessage";
 import { AlertColorScheme, AlertStatus } from "../../utils/enums";
@@ -79,6 +65,7 @@ const Login = (): JSX.Element => {
 
   const onSubmit: SubmitHandler<Credentials> = async (credentials) => {
     try {
+      await finishPendingRefresh();
       const response = await loginService.login({ ...credentials });
       const accessToken = response?.data?.accessToken;
 
@@ -127,115 +114,39 @@ const Login = (): JSX.Element => {
   };
 
   return (
-    <>
-      <Grid
-        templateColumns="repeat(12, 1fr)"
-        justifyContent={"center"}
-        alignContent={"center"}
-        h={"100vh"}
-      >
-        <GridItem
-          colSpan={{ base: 10, sm: 8, md: 6 }}
-          colStart={{ base: 2, sm: 3, md: 4 }}
-        >
-          <Card mb={3} variant="outline">
-            <CardHeader textAlign={"center"}>
-              <Heading size="md">Inicio de sesión</Heading>
-            </CardHeader>
-            <CardBody>
-              <form onSubmit={handleSubmit(onSubmit)}>
-                <Grid mb={4}>
-                  <GridItem>
-                    <FormControl isInvalid={!!errors.email}>
-                      <FormLabel htmlFor="email">Email</FormLabel>
-                      <Input
-                        type="email"
-                        id="email"
-                        placeholder="Ingresá tu email"
-                        {...register("email")}
-                      />
-                      {errors.email && (
-                        <FormErrorMessage>
-                          {errors.email.message}
-                        </FormErrorMessage>
-                      )}
-                    </FormControl>
-                  </GridItem>
-                </Grid>
-                <Grid mb={4}>
-                  <GridItem>
-                    <FormControl isInvalid={!!errors.password}>
-                      <FormLabel htmlFor="password">Contraseña</FormLabel>
-                      <InputGroup size="md">
-                        <Input
-                          type={show ? "text" : "password"}
-                          id="password"
-                          placeholder="Ingresá tu contraseña"
-                          {...register("password")}
-                        />
-                        <InputRightElement width="2.5rem">
-                          <IconButton
-                            colorScheme="blue"
-                            variant={"link"}
-                            icon={show ? <ViewOffIcon /> : <ViewIcon />}
-                            isRound={true}
-                            size={"lg"}
-                            onClick={handleClick}
-                            aria-label={""}
-                          />
-                        </InputRightElement>
-                      </InputGroup>
-                      {errors.password && (
-                        <FormErrorMessage>
-                          {errors.password.message}
-                        </FormErrorMessage>
-                      )}
-                    </FormControl>
-                  </GridItem>
-                </Grid>
-
-                <VStack
-                  divider={<StackDivider borderColor="gray.200" />}
-                  spacing={3}
-                  align="stretch"
-                >
-                  <Button
-                    isLoading={isSubmitting}
-                    type="submit"
-                    colorScheme="blue"
-                    variant="solid"
-                  >
-                    Iniciar sesión
-                  </Button>
-
-                  {/* <Button
-                      colorScheme="blue"
-                      variant="link"
-                      onClick={() => handleRecoverPassword()}
-                    >
-                      ¿Olvidaste tu clave?
-                    </Button> */}
-                </VStack>
-              </form>
-            </CardBody>
-          </Card>
-          {/* <Card variant="outline">
-            <CardBody>
-              <Text>
-                ¿No tenes cuenta?{" "}
-                <Button
-                  colorScheme="blue"
-                  variant="link"
-                  onClick={() => console.log("hello")}
-                >
-                  Crear una cuenta
-                </Button>
-              </Text>
-            </CardBody>
-          </Card> */}
-        </GridItem>
-      </Grid>
-    </>
+    <main className="login-screen">
+      <div className="login-brand">
+        <span className="login-wordmark"><b aria-hidden="true">M</b> Macaroni</span>
+      </div>
+      <section className="login-access" aria-labelledby="login-title">
+        <form onSubmit={handleSubmit(onSubmit)}>
+          <h1 id="login-title">Ingresá a tu cuenta</h1>
+          <FormControl isInvalid={!!errors.email}>
+            <FormLabel htmlFor="email">Correo electrónico</FormLabel>
+            <Input id="email" type="email" autoComplete="username" placeholder="nombre@ejemplo.com"
+              {...register("email")} />
+            <FormErrorMessage>{errors.email?.message}</FormErrorMessage>
+          </FormControl>
+          <FormControl isInvalid={!!errors.password}>
+            <FormLabel htmlFor="password">Contraseña</FormLabel>
+            <InputGroup>
+              <Input id="password" type={show ? "text" : "password"} autoComplete="current-password"
+                placeholder="Ingresá tu contraseña" paddingRight="3rem" {...register("password")} />
+              <InputRightElement h="100%" w="2.75rem">
+                <IconButton type="button" variant="ghost" color="inherit" size="sm"
+                  icon={show ? <ViewOffIcon /> : <ViewIcon />} onClick={handleClick}
+                  aria-label={show ? "Ocultar contraseña" : "Mostrar contraseña"} aria-pressed={show} />
+              </InputRightElement>
+            </InputGroup>
+            <FormErrorMessage>{errors.password?.message}</FormErrorMessage>
+          </FormControl>
+          <Button type="submit" isLoading={isSubmitting} loadingText="Ingresando"
+            bg="#c9a8ff" color="#21142e" _hover={{ bg: "#d8bfff" }} rightIcon={<ArrowForwardIcon />}>
+            Ingresar
+          </Button>
+        </form>
+      </section>
+    </main>
   );
 };
 

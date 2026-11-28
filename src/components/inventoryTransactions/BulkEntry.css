@@ -1,0 +1,42 @@
+.bulk-entry {
+  --line: var(--chakra-colors-chakra-border-color);
+  margin: 1.25rem 0 2rem;
+  padding: clamp(.85rem, 2vw, 1.75rem);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--chakra-colors-chakra-body-bg);
+}
+.bulk-entry h1.bulk-title { font-size: clamp(1.4rem, 2vw, 2rem); margin: 0 0 .85rem; line-height: 1.2; }
+.bulk-defaults, .bulk-lines { border: 1px solid var(--line); border-radius: 6px; background: rgba(133,130,157,.055); }
+.bulk-defaults { display:flex; align-items:center; gap:1rem; padding:.5rem 1rem; margin-bottom:.8rem; }
+.bulk-defaults strong { border-right:1px solid var(--line); padding-right:1rem; }
+.bulk-defaults label { display:flex; align-items:center; gap:.65rem; }
+.bulk-defaults select { min-width:8rem; height:2rem; }
+.bulk-entry-grid { display:grid; grid-template-columns:minmax(0,2fr) minmax(5rem,.55fr) minmax(7rem,.85fr) minmax(5rem,.7fr) 5.5rem; align-items:center; gap:1rem; padding:.4rem 1rem; }
+.bulk-entry-grid > * { min-width:0; }
+.bulk-stock { font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.bulk-stock small { display:none; }
+.bulk-cols { background:rgba(140,135,164,.09); border-radius:6px 6px 0 0; font-size:.875rem; font-weight:650; }
+.bulk-item { border-top:1px solid var(--line); }
+.bulk-item .bulk-quantity input { max-width:9.5rem; }
+.bulk-item .bulk-entry-grid label:not(.bulk-quantity), .bulk-quantity span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.bulk-exceptions { padding:.25rem 1rem .75rem; align-items:end; }
+.bulk-footer { margin-top:.65rem; }
+@media(max-width: 850px) {
+ .bulk-defaults { flex-wrap:wrap; gap:.5rem 1rem; }
+}
+@media(max-width: 640px) {
+ .bulk-defaults { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .bulk-defaults strong { grid-column:1/-1; border:0; }
+ .bulk-defaults label {display:grid;gap:.25rem;}
+ .bulk-defaults select { min-width:0; }
+ .bulk-cols {display:none;}
+ .bulk-entry-grid {grid-template-columns:minmax(0,1fr) auto;gap:.45rem .65rem;padding:.75rem;}
+ .bulk-item:first-of-type {border-top:0}
+ .bulk-inventory {grid-column:1/-1}
+ .bulk-quantity {display:grid;gap:.25rem}
+ .bulk-stock {display:grid;gap:.25rem;align-self:end;min-height:4rem;align-content:center}
+ .bulk-stock small {display:block;font-size:.8rem}
+ .bulk-item .bulk-entry-grid label:not(.bulk-quantity),.bulk-quantity span { position:static;width:auto;height:auto;clip-path:none; }
+ .bulk-footer {row-gap:.5rem}
+}

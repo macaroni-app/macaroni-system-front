@@ -1,4 +1,5 @@
-// libs
+import "./BulkEntry.css";
+import { useState } from "react";
 import { SubmitHandler, useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
@@ -11,13 +12,9 @@ import {
 import { inventoryTransactionBulkSchema } from "./inventoryTransactionSchema";
 
 import {
-  Grid,
-  GridItem,
+  Select, Input, Text,
   Button,
-  Card,
-  CardBody,
   Heading,
-  Stack,
   Flex,
   SimpleGrid,
   IconButton,
@@ -38,20 +35,36 @@ import {
   useDisclosure,
 } from "@chakra-ui/react";
 
-import { DeleteIcon } from "@chakra-ui/icons";
+import { AddIcon, DeleteIcon } from "@chakra-ui/icons";
 
 // components
 import Loading from "../common/Loading";
-import MyInput from "../ui/inputs/MyInput";
 import MySelect from "../ui/inputs/MySelect";
 import { InventoryOption } from "./InventoryTransactionForm";
+
+const typeOptions = [
+      { _id: "UP", name: "Entrada" },
+      { _id: "DOWN", name: "Salida" },
+  ];
+
+const reasonOptions = [
+      { _id: "BUY", name: "Compra" },
+      { _id: "SELL", name: "Venta" },
+      { _id: "RETURN", name: "Devolución" },
+      { _id: "ADJUSTMENT", name: "Ajuste" },
+      { _id: "DONATION", name: "Donación" },
+      { _id: "DEFEATED", name: "Vencido" },
+      { _id: "LOSS", name: "Pérdida" },
+      { _id: "INTERNAL_USAGE", name: "Uso interno" },
+  ];
+
 
 interface Props {
   onSubmit: SubmitHandler<IInventoryTransactionLessRelatedBulk>;
   onCancelOperation: () => void;
   isEditing: boolean;
   isLoading: boolean;
-  inventoryOptions: InventoryOption[];
+  inventoryOptions: (InventoryOption & { quantityAvailable?: number })[];
 }
 
 const InventoryTransactionAddBulkForm = ({
@@ -60,10 +73,10 @@ const InventoryTransactionAddBulkForm = ({
   isLoading,
   inventoryOptions,
 }: Props) => {
-  const { register, formState, handleSubmit, control, watch } =
+  const { register, formState, handleSubmit, control, watch, setValue, getFieldState } =
     useForm<IInventoryTransactionLessRelatedBulk>({
       resolver: zodResolver(inventoryTransactionBulkSchema),
-      values: {
+      defaultValues: {
         inventoryTransactions: [
           {
             asset: "",
@@ -84,144 +97,99 @@ const InventoryTransactionAddBulkForm = ({
     control,
   });
 
-  const getTransactinTypeOptions = () => {
-    return [
-      { _id: "UP", name: "Aumentar" },
-      { _id: "DOWN", name: "Disminuir" },
-    ];
-  };
+  const [defaults, setDefaults] = useState({transactionType:TransactionType.UP, transactionReason:TransactionReason.BUY});
+  const [editingId, setEditingId] = useState<string>();
+  const rows = inventoryTransactions.inventoryTransactions ?? [];
+  const stockById = new Map(inventoryOptions.map(option => [option._id, option.quantityAvailable]));
+  const changes = new Map<string, number>();
+  for (const row of rows) {
+    if (!row.asset || !Number.isFinite(row.affectedAmount) || Number(row.affectedAmount) < 0) continue;
+    const delta = Number(row.affectedAmount) * (row.transactionType === TransactionType.DOWN ? -1 : 1);
+    changes.set(row.asset, (changes.get(row.asset) ?? 0) + delta);
+  }
 
-  const getTransactinReasonOptions = () => {
-    return [
-      { _id: "BUY", name: "Compra" },
-      { _id: "SELL", name: "Venta" },
-      { _id: "RETURN", name: "Devolución" },
-      { _id: "ADJUSTMENT", name: "Ajuste" },
-      { _id: "DONATION", name: "Donación" },
-      { _id: "DEFEATED", name: "Vencido" },
-      { _id: "LOSS", name: "Pérdida" },
-      { _id: "INTERNAL_USAGE", name: "Uso interno" },
-    ];
-  };
+  const ready = rows.filter(row => row.asset && Number.isFinite(row.affectedAmount) && Number(row.affectedAmount) >= 0).length;
+  const saveLabel = `Guardar ${ready} ${ready === 1 ? "movimiento" : "movimientos"}`;
 
-  const getNoOptionMessage = () => {
-    if (inventoryOptions?.length === 0) {
-      return "No hay inventarios cargados";
-    }
-    return "No hay datos";
-  };
+  function changeDefault<K extends keyof typeof defaults>(key: K, value: typeof defaults[K]) {
+    setDefaults(previous => ({ ...previous, [key]: value }));
+    rows.forEach((row, index) => {
+      const path = `inventoryTransactions.${index}.${key}` as const;
+      if (!row.asset && !Number.isFinite(row.affectedAmount) && !getFieldState(path).isDirty) {
+        setValue(path, value);
+      }
+    });
+  }
 
   return (
     <>
       {isLoading && <Loading />}
       {!isLoading && (
-        <Grid templateColumns={{ base: "repeat(12, 1fr)" }} mt={5} mb={10}>
-          <GridItem colSpan={{ base: 10, md: 8 }} colStart={{ base: 2, md: 3 }}>
-            <Card mb={10} variant="outline">
-              <CardBody>
-                <Heading mb={3} textAlign="center" size="lg">
-                  Agregar transacciones:
-                </Heading>
-                <form noValidate onSubmit={handleSubmit(onSubmit)}>
-                  {fields.map((field, index) => {
-                    return (
-                      <Flex key={index} direction={"column"} gap={1}>
-                        <Card variant={"outline"} mb={2}>
-                          <CardBody p="0">
-                            <Grid
-                              templateColumns="repeat(6, 1fr)"
-                              key={field.id}
-                            >
-                              <GridItem colSpan={5}>
-                                <SimpleGrid
-                                  columns={{ md: 2 }}
-                                  spacing="2"
-                                  p="2"
-                                  alignItems={"center"}
-                                >
-                                  <MySelect
-                                    field={`inventoryTransactions.${index}.asset`}
-                                    formState={formState}
-                                    register={register}
-                                    placeholder={"Buscar inventario ..."}
-                                    label={"Inventario"}
-                                    control={control}
-                                    data={inventoryOptions as never}
-                                    isRequired={true}
-                                    noOptionsMessage={getNoOptionMessage()}
-                                  />
-                                  <MyInput
-                                    formState={formState}
-                                    register={register}
-                                    field={`inventoryTransactions.${index}.affectedAmount`}
-                                    type={"number"}
-                                    placeholder={"Cantidad"}
-                                    label={"Cantidad"}
-                                  />
-                                  <MySelect
-                                    field={`inventoryTransactions.${index}.transactionType`}
-                                    formState={formState}
-                                    register={register}
-                                    placeholder={"Seleccionar tipo ..."}
-                                    label={"Tipo de transacción"}
-                                    control={control}
-                                    data={getTransactinTypeOptions()}
-                                    isRequired={true}
-                                    noOptionsMessage={getNoOptionMessage()}
-                                  />
-                                  <MySelect
-                                    field={`inventoryTransactions.${index}.transactionReason`}
-                                    formState={formState}
-                                    register={register}
-                                    placeholder={"Seleccionar motivo ..."}
-                                    label={"Motivo de la transacción"}
-                                    control={control}
-                                    data={getTransactinReasonOptions()}
-                                    isRequired={true}
-                                    noOptionsMessage={getNoOptionMessage()}
-                                  />
-                                </SimpleGrid>
-                              </GridItem>
-                              <GridItem
-                                colSpan={1}
-                                alignSelf={"center"}
-                                justifySelf={"end"}
-                              >
-                                {fields.length > 1 && (
-                                  <IconButton
-                                    variant={"outline"}
-                                    colorScheme="red"
-                                    me={2}
-                                    onClick={() => remove(index)}
-                                    icon={<DeleteIcon />}
-                                    aria-label={""}
-                                  />
-                                )}
-                              </GridItem>
-                            </Grid>
-                          </CardBody>
-                        </Card>
-                      </Flex>
-                    );
-                  })}
-                  <Button
-                    key={"addRows"}
-                    variant="ghost"
-                    size={"sm"}
-                    colorScheme="blue"
-                    alignSelf={"start"}
-                    onClick={() =>
-                      append({
-                        asset: "",
-                        affectedAmount: undefined,
-                        transactionType: TransactionType.UP,
-                        transactionReason: TransactionReason.BUY,
-                      })
-                    }
-                  >
-                    Agregar item
-                  </Button>
-
+        <section className="bulk-entry">
+          <Heading as="h1" className="bulk-title">Carga masiva de transacciones</Heading>
+          <form onSubmit={handleSubmit(() => onOpen())}>
+              <div className="bulk-defaults">
+                <strong>Aplicar a filas nuevas</strong>
+                <label>Movimiento
+                  <Select value={defaults.transactionType} onChange={e => changeDefault("transactionType", e.target.value as TransactionType)}>
+                    {typeOptions.map(o => <option key={o._id} value={o._id}>{o.name}</option>)}
+                  </Select>
+                </label>
+                <label>Motivo
+                  <Select value={defaults.transactionReason} onChange={e => changeDefault("transactionReason", e.target.value as TransactionReason)}>
+                    {reasonOptions.map(o => <option key={o._id} value={o._id}>{o.name}</option>)}
+                  </Select>
+                </label>
+              </div>
+              <div className="bulk-lines">
+                <div className="bulk-entry-grid bulk-cols" aria-hidden="true"><span>Inventario</span><span>Cantidad</span><span>Stock tras guardar</span><span>Motivo</span></div>
+              {fields.map((field, index) => {
+                const row = rows[index]
+                const before = row?.asset ? stockById.get(row.asset) : undefined;
+                const change = row?.asset ? changes.get(row.asset) : undefined;
+                const hasPreview = before != null && change != null && Number.isFinite(row?.affectedAmount) && Number(row?.affectedAmount) >= 0;
+                const prefix = `inventoryTransactions.${index}` as const
+                const editing = editingId === field.id
+                return <div key={field.id} className="bulk-item">
+                  <div className="bulk-entry-grid">
+                    <div className="bulk-inventory">
+                      <MySelect field={`${prefix}.asset`} inputId={`inventory-${field.id}`}
+                        register={register} control={control} formState={formState}
+                        data={inventoryOptions} label="Inventario" placeholder="Buscar insumo o variante" isRequired
+                        noOptionsMessage="Sin inventarios disponibles" />
+                    </div>
+                    <label className="bulk-quantity"><span>Cantidad</span><Input type="number" min={0} step="any" required
+                      {...register(`${prefix}.affectedAmount`, {valueAsNumber:true})} /></label>
+                    <div className="bulk-stock" aria-live="polite">
+                      <small>Stock tras guardar</small>
+                      {hasPreview ? <span>{before.toLocaleString("es-AR")} → <strong>{(before + change).toLocaleString("es-AR")}</strong></span> : "—"}
+                    </div>
+                    <Text alignSelf="center" fontSize="sm">
+                      {row?.transactionType !== defaults.transactionType && typeOptions.find(o => o._id === row?.transactionType)?.name + " · "}{reasonOptions.find(o => o._id === row?.transactionReason)?.name}
+                    </Text>
+                    <Button type="button" variant="ghost" colorScheme="brand" aria-expanded={editing}
+                      onClick={() => setEditingId(editing ? undefined : field.id)}>{editing ? "Listo" : "Cambiar"}</Button>
+                  </div>
+                  {editing && <SimpleGrid className="bulk-exceptions" columns={{base:1,md:3}} spacing={3}>
+                    <label>Movimiento de la fila<Select {...register(`${prefix}.transactionType`)}>
+                      {typeOptions.map(o => <option key={o._id} value={o._id}>{o.name}</option>)}
+                    </Select></label>
+                    <label>Motivo de la fila<Select {...register(`${prefix}.transactionReason`)}>
+                      {reasonOptions.map(o => <option key={o._id} value={o._id}>{o.name}</option>)}
+                    </Select></label>
+                    {fields.length > 1 && <IconButton type="button" variant="ghost" icon={<DeleteIcon />}
+                      aria-label={`Quitar fila ${index + 1}`} onClick={() => remove(index)} />}
+                  </SimpleGrid>}
+                </div>
+              })}
+              </div>
+              <Flex className="bulk-footer" gap={3} wrap="wrap" justify="space-between">
+                <Button type="button" variant="outline" leftIcon={<AddIcon />} onClick={() => append({asset:"", ...defaults})}>Agregar insumo</Button>
+                <Flex gap={2} wrap="wrap">
+                  <Button type="button" variant="ghost" onClick={onCancelOperation}>Cancelar</Button>
+                  <Button type="submit" colorScheme="brand" isDisabled={!ready || ready !== fields.length}>{saveLabel}</Button>
+                </Flex>
+              </Flex>
                   <Modal size={"xl"} isOpen={isOpen} onClose={onClose}>
                     <ModalOverlay />
                     <ModalContent>
@@ -242,9 +210,9 @@ const InventoryTransactionAddBulkForm = ({
                               </Thead>
                               <Tbody>
                                 {inventoryTransactions.inventoryTransactions.map(
-                                  (inventoryTransaction) => {
+                                  (inventoryTransaction, index) => {
                                     return (
-                                      <Tr key={inventoryTransaction.asset}>
+                                      <Tr key={fields[index].id}>
                                         <Td>
                                           {
                                             inventoryOptions?.find(
@@ -256,7 +224,7 @@ const InventoryTransactionAddBulkForm = ({
                                         </Td>
                                         <Td>
                                           {
-                                            getTransactinTypeOptions()?.find(
+                                            typeOptions.find(
                                               (transaction) =>
                                                 transaction?._id ===
                                                 inventoryTransaction?.transactionType,
@@ -265,7 +233,7 @@ const InventoryTransactionAddBulkForm = ({
                                         </Td>
                                         <Td>
                                           {
-                                            getTransactinReasonOptions()?.find(
+                                            reasonOptions.find(
                                               (transaction) =>
                                                 transaction?._id ===
                                                 inventoryTransaction?.transactionReason,
@@ -308,33 +276,8 @@ const InventoryTransactionAddBulkForm = ({
                     </ModalContent>
                   </Modal>
 
-                  <Stack
-                    mt={6}
-                    spacing={3}
-                    direction={{ base: "column", md: "row" }}
-                    justifyContent={"end"}
-                  >
-                    <Button
-                      isLoading={isLoading}
-                      colorScheme="purple"
-                      variant="solid"
-                      onClick={onOpen}
-                    >
-                      Guardar
-                    </Button>
-                    <Button
-                      onClick={() => onCancelOperation()}
-                      colorScheme="gray"
-                      variant="solid"
-                    >
-                      Cancelar
-                    </Button>
-                  </Stack>
-                </form>
-              </CardBody>
-            </Card>
-          </GridItem>
-        </Grid>
+          </form>
+        </section>
       )}
     </>
   );

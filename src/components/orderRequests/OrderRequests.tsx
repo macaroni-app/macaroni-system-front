@@ -2,18 +2,15 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Button,
-  Card,
-  CardBody,
-  Grid,
-  GridItem,
+  Flex,
+  Select,
   Input,
   Skeleton,
-  Stack,
   Text,
 } from "@chakra-ui/react";
 import WithoutResults from "../common/WithoutResults";
 import NewRecordPanel from "../common/NewRecordPanel";
-import RangeDateFilter, { RangeDate } from "../common/RangeDateFilter";
+import PeriodFilter from "../common/PeriodFilter";
 import ProfileBase from "../common/permissions";
 import { useOrderRequests } from "../../hooks/useOrderRequests";
 import { useTodayDate } from "../../hooks/useTodayDate";
@@ -21,63 +18,27 @@ import OrderRequest from "./OrderRequest";
 import { IOrderRequestFullRelated } from "./types";
 
 const OrderRequests = () => {
+  const [mode, setMode] = useState("code");
   const today = useTodayDate();
   const navigate = useNavigate();
-  const [searchOrderCode, setSearchOrderCode] = useState("");
-  const [appliedOrderCode, setAppliedOrderCode] = useState("");
-  const [searchClientName, setSearchClientName] = useState("");
-  const [appliedClientName, setAppliedClientName] = useState("");
-  const [rangeDate, setRangeDate] = useState({
-    startDate: today,
-    endDate: today,
-  });
-  const [isDateFilterApplied, setIsDateFilterApplied] = useState(false);
+  const [term, setTerm] = useState("");
+  const [filter, setFilter] = useState<
+    { kind: "active" } | { kind: "code" | "client"; term: string } |
+    { kind: "period"; startDate: string; endDate: string }
+  >({ kind: "active" });
 
   const queryOrderRequests = useOrderRequests({
-    orderCode: appliedOrderCode || undefined,
-    clientName: appliedClientName || undefined,
-    activeOnly: !appliedOrderCode && !appliedClientName && !isDateFilterApplied,
-    startDate: appliedOrderCode || appliedClientName || !isDateFilterApplied ? undefined : rangeDate.startDate,
-    endDate: appliedOrderCode || appliedClientName || !isDateFilterApplied ? undefined : rangeDate.endDate,
+    activeOnly: filter.kind === "active",
+    orderCode: filter.kind === "code" ? filter.term : undefined,
+    clientName: filter.kind === "client" ? filter.term : undefined,
+    startDate: filter.kind === "period" ? filter.startDate : undefined,
+    endDate: filter.kind === "period" ? filter.endDate : undefined,
   });
 
   const orderRequests = queryOrderRequests.data as IOrderRequestFullRelated[];
 
   const handleAddOrderRequest = () => {
     navigate("add");
-  };
-
-  const onSubmit = (currentRangeDate: RangeDate) => {
-    setAppliedOrderCode("");
-    setAppliedClientName("");
-    if (
-      currentRangeDate.startDate !== undefined &&
-      currentRangeDate.endDate !== undefined
-    ) {
-      setRangeDate({
-        startDate: currentRangeDate.startDate,
-        endDate: currentRangeDate.endDate,
-      });
-      setIsDateFilterApplied(true);
-    }
-  };
-
-  const handleSearchByOrderCode = () => {
-    setAppliedClientName("");
-    setAppliedOrderCode(searchOrderCode.trim());
-  };
-
-  const handleSearchByClientName = () => {
-    setAppliedOrderCode("");
-    setAppliedClientName(searchClientName.trim());
-  };
-
-  const handleClearOrderCodeSearch = () => {
-    setSearchOrderCode("");
-    setAppliedOrderCode("");
-    setSearchClientName("");
-    setAppliedClientName("");
-    setIsDateFilterApplied(false);
   };
 
   const orderRequestList = orderRequests?.map((orderRequest) => {
@@ -90,112 +51,53 @@ const OrderRequests = () => {
 
   return (
     <>
-      {queryOrderRequests.isLoading && (
-        <Card variant="outline" mt={5} mb={3}>
-          <CardBody>
-            <Stack>
-              <Skeleton height="20px" />
-              <Skeleton height="20px" />
-              <Skeleton height="20px" />
-            </Stack>
-          </CardBody>
-        </Card>
-      )}
-
-      {!queryOrderRequests.isError && !queryOrderRequests.isLoading && (
-        <NewRecordPanel
-          handleAddRecord={handleAddOrderRequest}
-          noRecords={orderRequestList?.filter(Boolean).length}
-          title="pedidos"
-          buttonLabel="Nuevo pedido"
-          roles={ProfileBase.orderRequests.create}
-        />
-      )}
-
-      <Grid gap={3} templateColumns="repeat(12, 1fr)" mt={3}>
-        <GridItem colSpan={{ base: 12, lg: 3 }}>
-          <Card variant="outline" mb={3}>
-            <CardBody>
-              <Text mb={2}>Buscar por nro. de pedido</Text>
-              <Grid templateColumns="repeat(12, 1fr)" gap={2}>
-                <GridItem colSpan={{ base: 12 }}>
-                  <Input
-                    placeholder="Ej: 001"
-                    value={searchOrderCode}
-                    onChange={(event) => setSearchOrderCode(event.target.value)}
-                  />
-                </GridItem>
-                <GridItem colSpan={{ base: 12 }}>
-                  <Button
-                    colorScheme="purple"
-                    width="100%"
-                    onClick={handleSearchByOrderCode}
-                  >
-                    Buscar
-                  </Button>
-                </GridItem>
-                <GridItem colSpan={{ base: 12 }}>
-                  <Button
-                    variant="outline"
-                    width="100%"
-                    onClick={handleClearOrderCodeSearch}
-                  >
-                    Limpiar búsqueda
-                  </Button>
-                </GridItem>
-              </Grid>
-            </CardBody>
-          </Card>
-          <Card variant="outline" mb={3}>
-            <CardBody>
-              <Text mb={2}>Buscar por cliente</Text>
-              <Grid templateColumns="repeat(12, 1fr)" gap={2}>
-                <GridItem colSpan={{ base: 12 }}>
-                  <Input
-                    placeholder="Ej: Juan Perez"
-                    value={searchClientName}
-                    onChange={(event) => setSearchClientName(event.target.value)}
-                  />
-                </GridItem>
-                <GridItem colSpan={{ base: 12 }}>
-                  <Button
-                    colorScheme="purple"
-                    width="100%"
-                    onClick={handleSearchByClientName}
-                  >
-                    Buscar cliente
-                  </Button>
-                </GridItem>
-              </Grid>
-            </CardBody>
-          </Card>
-          <RangeDateFilter onSubmit={onSubmit} rangeDate={rangeDate} />
-          {isDateFilterApplied && (
-            <Button
-              variant="outline"
-              width="100%"
-              mt={3}
-              onClick={() => {
-                setIsDateFilterApplied(false);
-                setAppliedOrderCode("");
-                setAppliedClientName("");
-              }}
-            >
-              Ver pedidos activos
-            </Button>
-          )}
-        </GridItem>
-        <GridItem colSpan={{ base: 12, lg: 9 }}>
+      <NewRecordPanel
+        handleAddRecord={handleAddOrderRequest}
+        noRecords={orderRequestList?.filter(Boolean).length ?? 0}
+        title="pedidos"
+        buttonLabel="Nuevo pedido"
+        roles={ProfileBase.orderRequests.create}
+      />
+      <Flex mb={4} gap={3} wrap="wrap" align="center" justify="space-between">
+        <Flex as="form" role="search" aria-label="Buscar pedidos" gap={1} align="center"
+          width={{ base: "100%", md: "auto" }} onSubmit={event => {
+            event.preventDefault();
+            const search = term.trim();
+            setFilter(search ? { kind: mode === "code" ? "code" : "client", term: search } : { kind: "active" });
+          }}>
+          <Select size="sm" rounded="md" w="auto" flexShrink={0} aria-label="Buscar pedidos por" value={mode}
+            onChange={event => { setMode(event.target.value); setTerm(""); if (filter.kind === "code" || filter.kind === "client") setFilter({ kind: "active" }); }}>
+            <option value="code">Pedido</option><option value="client">Cliente</option>
+          </Select>
+          <Input size="sm" rounded="md" minW={0} w={{ base: "100%", md: "14rem" }} type="search"
+            aria-label={mode === "code" ? "Número de pedido" : "Nombre del cliente"}
+            placeholder={mode === "code" ? "Número de pedido" : "Nombre del cliente"}
+            value={term} onChange={event => setTerm(event.target.value)} />
+          <Button type="submit" size="sm" variant="outline" flexShrink={0}>Buscar</Button>
+        </Flex>
+        <Flex align="center" wrap="wrap" gap={1}>
+          <Button size="sm" variant="ghost" aria-pressed={filter.kind === "active"}
+            bg={filter.kind === "active" ? "appAccentSoft" : undefined}
+            color={filter.kind === "active" ? "appAccent" : undefined}
+            onClick={() => { setTerm(""); setFilter({ kind: "active" }); }}>Activos</Button>
+          <PeriodFilter label="Período de pedidos" today={today} value={filter.kind === "period" ? filter : undefined}
+            onChange={period => { setTerm(""); setFilter({ kind: "period", ...period }); }} />
+        </Flex>
+      </Flex>
+      {queryOrderRequests.isLoading && <Skeleton height="56px" />}
+      {queryOrderRequests.isError && <Text role="alert">No se pudieron cargar los pedidos.</Text>}
+      <div className="record-list">
+        <div className="order-row row-labels"><span>Pedido</span><span>Cliente</span><span>Estado</span><span>Total</span><span>Cobrado</span><span>Saldo</span><span /></div>
           {!queryOrderRequests.isLoading &&
             !queryOrderRequests.isError &&
             orderRequestList?.filter(Boolean).length === 0 && (
               <WithoutResults
                 text={
-                  appliedOrderCode
+                  filter.kind === "code"
                     ? "No se encontraron pedidos con ese código."
-                    : appliedClientName
+                    : filter.kind === "client"
                       ? "No se encontraron pedidos borrador o confirmados para ese cliente."
-                    : isDateFilterApplied
+                    : filter.kind === "period"
                       ? "No se encontraron pedidos para ese rango de fechas."
                     : "No se encontraron resultados."
                 }
@@ -204,8 +106,7 @@ const OrderRequests = () => {
           {!queryOrderRequests.isLoading &&
             !queryOrderRequests.isError &&
             orderRequestList}
-        </GridItem>
-      </Grid>
+      </div>
     </>
   );
 };

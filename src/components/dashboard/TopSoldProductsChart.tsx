@@ -1,22 +1,7 @@
 import {
-  BarElement,
-  CategoryScale,
-  Chart as ChartJS,
-  Legend,
-  LinearScale,
-  Title,
-  Tooltip,
-  type ChartOptions,
-} from "chart.js"
-import { Bar } from "react-chartjs-2"
-import {
-  Box,
   Button,
   Card,
   CardBody,
-  CardFooter,
-  CardHeader,
-  Divider,
   Flex,
   Heading,
   Text,
@@ -27,14 +12,6 @@ import { useSaleItems } from "../../hooks/useSaleItems"
 import { ISaleItemFullRelated } from "../sales/types"
 import Loading from "../common/Loading"
 
-ChartJS.register(
-  LinearScale,
-  CategoryScale,
-  BarElement,
-  Legend,
-  Tooltip,
-  Title,
-)
 
 type TopProductRecord = {
   productName: string
@@ -132,93 +109,14 @@ const TopSoldProductsChart = () => {
   const saleItems = querySaleItems.data as ISaleItemFullRelated[]
   const records = getTopProductRecords(saleItems)
 
-  const options: ChartOptions<"bar"> = {
-    indexAxis: "y",
-    responsive: true,
-    maintainAspectRatio: false,
-    scales: {
-      x: {
-        beginAtZero: true,
-      },
-      y: {
-        ticks: {
-          autoSkip: false,
-        },
-      },
-    },
-    plugins: {
-      legend: {
-        display: false,
-      },
-      tooltip: {
-        callbacks: {
-          label: (context) => {
-            const record = records[context.dataIndex]
-            return [
-              `Unidades: ${record?.quantity ?? 0}`,
-              `Facturación: ${formatCurrency(record?.total ?? 0)}`,
-            ]
-          },
-        },
-      },
-    },
-  }
-
-  const data = {
-    labels: records.map((record) => record.productName),
-    datasets: [
-      {
-        label: "Unidades vendidas",
-        data: records.map((record) => record.quantity),
-        backgroundColor: "#805AD5",
-        borderRadius: 6,
-      },
-    ],
-  }
-
-  if (querySaleItems.isLoading) {
-    return <Loading />
-  }
-
-  if (!querySaleItems.isLoading && records.length === 0) {
-    return (
-      <Card variant="outline" mb={3}>
-        <CardHeader textAlign="center">
-          <Heading size="lg">Top productos más vendidos</Heading>
-        </CardHeader>
-        <CardBody textAlign="center">
-          <Text>No hay productos vendidos en los últimos {daysToRetrieve} días.</Text>
-        </CardBody>
-        <Divider />
-        <CardFooter justifyContent="center">
-          <RangeButtons setDaysToRetrieve={setDaysToRetrieve} />
-        </CardFooter>
-      </Card>
-    )
-  }
-
-  return (
-    <Card variant="outline" mb={3}>
-      <CardHeader textAlign="center">
-        <Heading size="lg">
-          Top productos más vendidos últimos {daysToRetrieve} días
-        </Heading>
-        <Text color="gray.600" fontSize="sm" mt={2}>
-          Ordenado por unidades vendidas. El tooltip muestra también la
-          facturación estimada.
-        </Text>
-      </CardHeader>
-      <CardBody>
-        <Box h={`${Math.max(280, records.length * 48)}px`} w="100%">
-          <Bar options={options} data={data} />
-        </Box>
-      </CardBody>
-      <Divider />
-      <CardFooter justifyContent="center">
-        <RangeButtons setDaysToRetrieve={setDaysToRetrieve} />
-      </CardFooter>
-    </Card>
-  )
+  if (querySaleItems.isLoading) return <Loading />
+  return <Card variant="outline"><CardBody>
+    <Heading size="md" mb={4}>Productos más vendidos</Heading>
+    {records.length ? <table className="ranking"><thead><tr><th>Producto</th><th>Unidades</th><th>Total</th></tr></thead>
+      <tbody>{records.map((record, index) => <tr key={index}><td>{record.productName}</td><td>{record.quantity}</td><td>{formatCurrency(record.total)}</td></tr>)}</tbody>
+    </table> : <Text>No hay productos vendidos en los últimos {daysToRetrieve} días.</Text>}
+    <details className="report-range"><summary>Últimos {daysToRetrieve} días</summary><RangeButtons setDaysToRetrieve={setDaysToRetrieve} /></details>
+  </CardBody></Card>
 }
 
 export default TopSoldProductsChart

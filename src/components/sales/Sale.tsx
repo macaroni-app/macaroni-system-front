@@ -1,18 +1,16 @@
 import { useState } from "react";
+import { NotAllowedIcon, ViewIcon } from "@chakra-ui/icons";
 
 import {
-  Grid,
   GridItem,
-  Card,
-  CardBody,
+  Icon,
   Text,
-  Flex,
   Popover,
   PopoverTrigger,
   Button,
   Portal,
   PopoverContent,
-  PopoverArrow,
+  Divider,
   PopoverBody,
   VStack,
   useDisclosure,
@@ -26,7 +24,6 @@ import {
   Badge,
 } from "@chakra-ui/react";
 
-import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 
 import { useMessage } from "../../hooks/useMessage";
@@ -66,31 +63,17 @@ import { useEditSale } from "../../hooks/useEditSale";
 import { useCheckRole } from "../../hooks/useCheckRole";
 import ProfileBase from "../common/permissions";
 
-import { RangeDate } from "../common/RangeDateFilter";
 import { IInvoice } from "../afip/types";
 import { AxiosError } from "axios";
 import ActionMenuButton from "../common/ActionMenuButton";
 
-const getPaymentChannelConfig = (paymentChannel?: SalePaymentChannel) => {
-  switch (paymentChannel) {
-    case SalePaymentChannel.CASH:
-      return { label: "Efectivo", colorScheme: "green" };
-    case SalePaymentChannel.BANK_TRANSFER:
-      return { label: "Transferencia", colorScheme: "blue" };
-    case SalePaymentChannel.QR:
-      return { label: "QR", colorScheme: "purple" };
-    case SalePaymentChannel.CARD:
-      return { label: "Tarjeta", colorScheme: "orange" };
-    default:
-      return { label: "Sin canal", colorScheme: "gray" };
-  }
-};
+import { getPaymentChannelConfig } from "./paymentChannelConfig";
 
 interface Props {
   sale: ISaleFullRelated;
   inventories: IInventoryFullRelated[];
   productItems: IProductItemFullRelated[];
-  rangeDate: RangeDate;
+  loadSaleItems: (id: string) => Promise<ISaleItemFullRelated[]>;
   inventoriesByAsset?: Map<string, IInventoryFullRelated>;
   inventoriesByAssetVariant?: Map<string, IInventoryFullRelated>;
 }
@@ -99,7 +82,7 @@ const Sale = ({
   sale,
   inventories,
   productItems,
-  rangeDate,
+  loadSaleItems,
   inventoriesByAsset,
   inventoriesByAssetVariant,
 }: Props) => {
@@ -109,6 +92,10 @@ const Sale = ({
 
   const { checkRole } = useCheckRole();
 
+  const sellerName = [sale.createdBy?.firstName, sale.createdBy?.lastName]
+    .map((part) => part?.trim())
+    .filter(Boolean)
+    .join(" ");
   const paymentChannelConfig = getPaymentChannelConfig(sale.paymentChannel);
 
   const saleCreatedDatetime = new Date(
@@ -203,19 +190,8 @@ const Sale = ({
     }
   };
 
-  const queryClient = useQueryClient();
-
   const { adjustManyInventory } = useAdjustManyInventory();
   const { addNewManyInventoryTransaction } = useNewManyInventoryTransaction();
-
-  const saleItems = queryClient.getQueryData([
-    "saleItems",
-    { filters: rangeDate },
-  ]) as ISaleItemFullRelated[];
-
-  const saleItemsFiltered = saleItems?.filter(
-    (saleItem) => saleItem.sale?._id === sale._id,
-  ) as ISaleItemFullRelated[];
 
   const handleDelete = async () => {
     if (sale.status === "CANCELLED") {
@@ -240,6 +216,8 @@ const Sale = ({
 
     setIsLoading(true);
     try {
+      if (!sale._id) throw new Error("Falta el identificador de la venta");
+      const saleItemsFiltered = await loadSaleItems(sale._id);
       const assetQuantityByAssetId = new Map<string, number>();
       const assetQuantityByAssetVariantId = new Map<
         string,
@@ -446,233 +424,167 @@ const Sale = ({
   return (
     <>
       {sale && (
-        <GridItem colSpan={5} mb={3}>
-          <Card variant="outline">
-            <CardBody>
-              <Grid
-                templateColumns="repeat(8, 1fr)"
-                gap={2}
+        <GridItem minW={0}>
+          <article className="sale-row record">
+            <div>
+              <span>{saleCreatedDatetime}</span>
+              <Text mt={1} fontSize="xs" color="appMutedText">
+                Vendedor: {sellerName || "Sin registrar"}
+              </Text>
+            </div>
+            <div>
+              <strong>{sale.client?.name}</strong>
+              <Text
+                display="flex"
                 alignItems="center"
+                gap={1.5}
+                mt={1}
+                fontSize="xs"
+                fontWeight="medium"
+                color={sale.isBilled ? "appAccent" : "appMutedText"}
               >
-                <GridItem colSpan={{ base: 4, md: 1 }}>
-                  <Flex direction="column" gap={2}>
-                    <Text fontSize="xs" align="start" mr={2}>
-                      {sale.client?.name}
-                    </Text>
-                    <Badge
-                      display={{ md: "none" }}
-                      variant={"subtle"}
-                      colorScheme={
-                        sale.status === "CANCELLED" ? "red" : "green"
-                      }
-                      alignSelf={"flex-start"}
+                <Icon
+                  viewBox="0 0 24 24"
+                  boxSize={4}
+                  flexShrink={0}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.7}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 3h14v18l-2.4-1.5-2.3 1.5-2.3-1.5-2.3 1.5-2.3-1.5L5 21z M8.5 7h7" />
+                  <path
+                    d={sale.isBilled ? "m8.5 13 2.3 2.3 4.7-5" : "M9 13h6"}
+                  />
+                </Icon>
+                {sale.isBilled ? "Facturada" : "Sin facturar"}
+              </Text>
+            </div>
+            <span className="sale-channel">
+              <Icon
+                viewBox="0 0 24 24"
+                boxSize="1.12em"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.7}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d={paymentChannelConfig.path} />
+              </Icon>
+              {paymentChannelConfig.label}
+            </span>
+            <span>
+              <Badge
+                colorScheme={sale.status === "CANCELLED" ? "red" : "green"}
+              >
+                {sale.status === "CANCELLED" ? "Cancelada" : "Pagada"}
+              </Badge>
+            </span>
+            <strong>
+              <small>Total</small>
+              {Number(sale.total ?? 0).toLocaleString("es-AR", {
+                style: "currency",
+                currency: "ARS",
+                minimumFractionDigits: 0,
+              })}
+            </strong>
+            <div className="record-actions">
+              {checkRole(ProfileBase.sales.viewActions) && (
+                <Popover
+                  placement="bottom-end"
+                  isOpen={popover.isOpen}
+                  onOpen={popover.onOpen}
+                  onClose={popover.onClose}
+                >
+                  <PopoverTrigger>
+                    <ActionMenuButton
+                      ariaLabel="Acciones de la venta"
+                      boxSize="38px"
+                      bg="appAccentSoft"
+                      color="appAccent"
+                      borderColor="appBorder"
+                      _hover={{ borderColor: "appAccent" }}
+                      _expanded={{ borderColor: "appAccent" }}
+                    />
+                  </PopoverTrigger>
+                  <Portal>
+                    <PopoverContent
+                      width="208px"
+                      bg="appSurfaceAlt"
+                      borderColor="appBorder"
+                      borderRadius="xl"
+                      boxShadow="xl"
                     >
-                      {sale.status === "CANCELLED" ? "Anulada" : "Pagado"}
-                    </Badge>
-                    <Badge
-                      display={{ md: "none" }}
-                      variant={"subtle"}
-                      colorScheme={sale.isBilled === false ? "red" : "green"}
-                      alignSelf={"flex-start"}
-                    >
-                      {sale.isBilled === false ? "No facturado" : "Facturado"}
-                    </Badge>
-                    <Badge
-                      display={{ md: "none" }}
-                      variant={"subtle"}
-                      colorScheme={paymentChannelConfig.colorScheme}
-                      alignSelf={"flex-start"}
-                    >
-                      {paymentChannelConfig.label}
-                    </Badge>
-                    <Text
-                      display={{ md: "none" }}
-                      color={"gray.500"}
-                      fontSize="xs"
-                      align="start"
-                    >
-                      {saleCreatedDatetime}
-                    </Text>
-                  </Flex>
-                </GridItem>
-
-                <GridItem display={{ base: "none", md: "block" }}>
-                  <Flex direction="column" gap={2} placeItems={"center"}>
-                    <Badge
-                      variant={"subtle"}
-                      colorScheme={
-                        sale.status === "CANCELLED" ? "red" : "green"
-                      }
-                    >
-                      {sale.status === "CANCELLED" ? "Anulada" : "Pagado"}
-                    </Badge>
-                  </Flex>
-                </GridItem>
-                <GridItem display={{ base: "none", md: "block" }}>
-                  <Flex direction="column" gap={2} placeItems={"center"}>
-                    <Badge
-                      variant={"subtle"}
-                      colorScheme={sale.isBilled === false ? "red" : "green"}
-                    >
-                      {sale.isBilled === false ? "No facturado" : "Facturado"}
-                    </Badge>
-                  </Flex>
-                </GridItem>
-                <GridItem display={{ base: "none", md: "block" }}>
-                  <Flex direction="column" gap={2} placeItems={"center"}>
-                    <Text fontSize="xs" align="start">
-                      {sale?.createdBy?.firstName} {sale?.createdBy?.lastName}
-                    </Text>
-                  </Flex>
-                </GridItem>
-                <GridItem display={{ base: "none", md: "block" }}>
-                  <Flex direction="column" gap={2} placeItems={"center"}>
-                    <Text color={"gray.500"} fontSize="xs" align="start">
-                      {saleCreatedDatetime}
-                    </Text>
-                  </Flex>
-                </GridItem>
-                <GridItem display={{ base: "none", md: "block" }}>
-                  <Flex direction="column" gap={2} placeItems={"center"}>
-                    <Badge
-                      variant={"subtle"}
-                      colorScheme={paymentChannelConfig.colorScheme}
-                    >
-                      {paymentChannelConfig.label}
-                    </Badge>
-                  </Flex>
-                </GridItem>
-                <GridItem display={{ base: "none", md: "block" }}>
-                  <Flex direction="column" gap={2} placeItems={"center"}>
-                    <Text as="b">
-                      {sale?.total
-                        ? new Intl.NumberFormat("en-US", {
-                            style: "currency",
-                            minimumFractionDigits: 2,
-                            currency: "USD",
-                          }).format(Number.parseFloat(sale?.total.toString()))
-                        : new Intl.NumberFormat("en-US", {
-                            style: "currency",
-                            minimumFractionDigits: 2,
-                            currency: "USD",
-                          }).format(0)}
-                    </Text>
-                  </Flex>
-                </GridItem>
-
-                <GridItem colStart={{ base: 8 }}>
-                  <Flex direction="column" gap={2}>
-                    <Text display={{ md: "none" }} as="b">
-                      {sale?.total
-                        ? new Intl.NumberFormat("en-US", {
-                            style: "currency",
-                            minimumFractionDigits: 2,
-                            currency: "USD",
-                          }).format(Number.parseFloat(sale?.total.toString()))
-                        : new Intl.NumberFormat("en-US", {
-                            style: "currency",
-                            minimumFractionDigits: 2,
-                            currency: "USD",
-                          }).format(0)}
-                    </Text>
-                    {checkRole(ProfileBase.sales.viewActions) && (
-                      <Popover
-                        placement="bottom-start"
-                        isOpen={popover.isOpen}
-                        onClose={popover.onClose}
-                      >
-                        <PopoverTrigger>
-                          <ActionMenuButton
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              popover.onToggle();
-                            }}
-                            ariaLabel="Acciones de la venta"
-                          />
-                        </PopoverTrigger>
-                        <Portal>
-                          <PopoverContent width="3xs">
-                            <PopoverArrow />
-                            <PopoverBody p={0}>
-                              <VStack spacing={1} align="stretch">
-                                {checkRole(ProfileBase.sales.view) && (
-                                  <Button
-                                    onClick={() => handleDetails()}
-                                    variant="blue"
-                                    colorScheme="blue"
-                                    justifyContent={"start"}
-                                    size="md"
-                                    _hover={{
-                                      textDecoration: "none",
-                                      color: "purple",
-                                      bg: "purple.100",
-                                    }}
-                                  >
-                                    Ver detalles
-                                  </Button>
-                                )}
-                                {/* <Button
-                                onClick={() => handleEdit()}
-                                variant={"blue"}
-                                colorScheme="blue"
-                                justifyContent={"start"}
-                                size="md"
-                                _hover={{
-                                  textDecoration: "none",
-                                  color: "purple",
-                                  bg: "purple.100",
+                      <PopoverBody p={1.5}>
+                        <VStack spacing={0} align="stretch">
+                          {checkRole(ProfileBase.sales.view) && (
+                            <Button
+                              variant="ghost"
+                              justifyContent="start"
+                              leftIcon={<ViewIcon />}
+                              onClick={handleDetails}
+                            >
+                              Ver detalles
+                            </Button>
+                          )}
+                          {checkRole(ProfileBase.sales.invoice) && (
+                            <Button
+                              variant="ghost"
+                              justifyContent="start"
+                              leftIcon={
+                                <Icon
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth={1.7}
+                                  aria-hidden="true"
+                                >
+                                  <rect
+                                    x="5"
+                                    y="3"
+                                    width="14"
+                                    height="18"
+                                    rx="2"
+                                  />
+                                  <path d="M8 8h8 M8 12h8 M8 16h5" />
+                                </Icon>
+                              }
+                              onClick={handleGenerateInvoice}
+                              isLoading={isLoadingInvoice}
+                              loadingText="Generando..."
+                            >
+                              Generar factura
+                            </Button>
+                          )}
+                          {checkRole(ProfileBase.sales.cancel) && (
+                            <>
+                              <Divider my={1} borderColor="appBorder" />
+                              <Button
+                                variant="ghost"
+                                colorScheme="red"
+                                justifyContent="start"
+                                leftIcon={<NotAllowedIcon />}
+                                onClick={() => {
+                                  popover.onClose();
+                                  cancelModal.onOpen();
                                 }}
                               >
-                                Editar
-                              </Button> */}
-                                {checkRole(ProfileBase.sales.invoice) && (
-                                  <Button
-                                    onClick={() => handleGenerateInvoice()}
-                                    variant={"blue"}
-                                    isLoading={isLoadingInvoice}
-                                    loadingText="Generando..."
-                                    colorScheme="blue"
-                                    justifyContent={"start"}
-                                    size="md"
-                                    _hover={{
-                                      textDecoration: "none",
-                                      color: "purple",
-                                      bg: "purple.100",
-                                    }}
-                                  >
-                                    Generar factura
-                                  </Button>
-                                )}
-                                {checkRole(ProfileBase.sales.cancel) && (
-                                  <Button
-                                    onClick={() => {
-                                      popover.onClose();
-                                      cancelModal.onOpen();
-                                    }}
-                                    variant={"blue"}
-                                    colorScheme="blue"
-                                    justifyContent={"start"}
-                                    size="md"
-                                    _hover={{
-                                      textDecoration: "none",
-                                      color: "purple",
-                                      bg: "purple.100",
-                                    }}
-                                  >
-                                    Anular
-                                  </Button>
-                                )}
-                              </VStack>
-                            </PopoverBody>
-                          </PopoverContent>
-                        </Portal>
-                      </Popover>
-                    )}
-                  </Flex>
-                </GridItem>
-              </Grid>
-            </CardBody>
-          </Card>
+                                Anular venta
+                              </Button>
+                            </>
+                          )}
+                        </VStack>
+                      </PopoverBody>
+                    </PopoverContent>
+                  </Portal>
+                </Popover>
+              )}
+            </div>
+          </article>
           <Modal
             closeOnOverlayClick={false}
             size={{ base: "xs", md: "lg" }}

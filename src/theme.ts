@@ -2,7 +2,7 @@ import { extendTheme, type ThemeConfig } from "@chakra-ui/react"
 import { mode } from "@chakra-ui/theme-tools"
 
 const config: ThemeConfig = {
-  initialColorMode: "light",
+  initialColorMode: "dark",
   useSystemColorMode: false,
 }
 
@@ -24,48 +24,57 @@ const theme = extendTheme({
   },
   semanticTokens: {
     colors: {
+      appAccent: { default: "#7113BF", _dark: "#C5A5FF" },
+      appOnAccent: { default: "white", _dark: "#241334" },
+      appAccentSoft: { default: "#F0E2FA", _dark: "#332941" },
       appBg: {
-        default: "gray.50",
-        _dark: "#11131A",
+        default: "#F8F6F3",
+        _dark: "#101116",
       },
       appSurface: {
         default: "white",
-        _dark: "#171923",
+        _dark: "#1A1B24",
       },
       appSurfaceAlt: {
-        default: "gray.50",
-        _dark: "#1D2130",
+        default: "#F8F6F3",
+        _dark: "#23242F",
       },
       appBorder: {
-        default: "gray.200",
-        _dark: "#2A3142",
+        default: "#E6DFE6",
+        _dark: "#373744",
       },
       appText: {
-        default: "gray.800",
-        _dark: "#F7FAFC",
+        default: "#251C29",
+        _dark: "#F5F2FC",
       },
       appMutedText: {
         default: "gray.600",
-        _dark: "#A0AEC0",
+        _dark: "#B7B4C4",
       },
       appHeaderBg: {
         default: "white",
-        _dark: "#151824",
+        _dark: "#191720",
       },
       appInputBg: {
         default: "white",
-        _dark: "#1A202C",
+        _dark: "#16171E",
       },
       appHover: {
         default: "gray.100",
-        _dark: "#222838",
+        _dark: "#2B2937",
       },
     },
   },
   components: {
+    Heading: { baseStyle: { letterSpacing: "-0.035em" } },
+    Badge: { baseStyle: { borderRadius: "full", px: 2 } },
+    Button: {
+      baseStyle: { borderRadius: "lg" },
+    },
     Card: {
       baseStyle: (props: { colorMode: "light" | "dark" }) => ({
         container: {
+          borderRadius: "xl",
           background: mode("white", "appSurface")(props),
           borderColor: mode("gray.200", "appBorder")(props),
           boxShadow: mode("sm", "0 14px 38px rgba(0, 0, 0, 0.28)")(props),

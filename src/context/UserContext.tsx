@@ -1,5 +1,5 @@
-import { createContext, useEffect, useState, ReactNode } from "react"
-import { IAuth } from "./types"
+import { createContext, useSyncExternalStore, useEffect, useState, ReactNode } from "react"
+import { getSession, subscribeSession, setSession } from "../services/session"
 
 interface Props {
   children: ReactNode
@@ -8,9 +8,9 @@ interface Props {
 export const UserContext = createContext({})
 
 export const UserContextProvider = ({ children }: Props) => {
-  const [auth, setAuth] = useState<IAuth>({})
+  const auth = useSyncExternalStore(subscribeSession, getSession)
   const [persist, setPersist] = useState<boolean>(
-    JSON.parse(localStorage.getItem("persist") as string) || true
+    JSON.parse(localStorage.getItem("persist") as string) ?? true
   )
 
   useEffect(() => {
@@ -23,7 +23,7 @@ export const UserContextProvider = ({ children }: Props) => {
     <UserContext.Provider
       value={{
         auth,
-        setAuth,
+        setAuth: setSession,
         persist,
         setPersist,
       }}

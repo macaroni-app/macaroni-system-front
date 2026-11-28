@@ -1,27 +1,24 @@
-import { IUserContext } from "../context/types"
+import { useQueryClient } from "@tanstack/react-query"
+import { useMessage } from "./useMessage"
+import { AlertColorScheme, AlertStatus } from "../utils/enums"
 import loginService from "../services/login"
-import { useAuthContext } from "./useAuthContext"
+import { finishPendingRefresh, setSession } from "../services/session"
 
 export const useLogout = () => {
-  const { setAuth } = useAuthContext() as IUserContext
-
-  const clearAuth = () => {
-    setAuth({})
+  const queryClient = useQueryClient()
+  const { showMessage } = useMessage()
+  const logout = async () => {
+    await finishPendingRefresh()
+    try {
+      await loginService.logout()
+    } catch {
+      showMessage("Se cerró la sesión en esta pestaña. No se pudo confirmar el cierre en el servidor.", AlertStatus.Warning, AlertColorScheme.Purple)
+    } finally {
+      sessionStorage.removeItem("hadAuthenticatedSession")
+      setSession({})
+      queryClient.clear()
+    }
     return { loggedOut: true }
   }
-
-  const logout = async () => {
-    try {
-      const response = await loginService.logout()
-
-      if (response?.status === 204) {
-        return clearAuth()
-      }
-    } catch (err) {
-      console.error(err)
-      return clearAuth()
-    }
-  }
-
   return { logout }
 }

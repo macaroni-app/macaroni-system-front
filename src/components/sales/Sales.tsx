@@ -1,35 +1,31 @@
 import { useEffect, useState } from "react";
-import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "@chakra-ui/icons";
+import PeriodFilter from "../common/PeriodFilter";
 import { useNavigate } from "react-router-dom";
 
 import {
   Grid,
-  Card,
-  CardBody,
   Flex,
-  Spacer,
+
   Text,
   Stack,
   Skeleton,
   GridItem,
-  Badge,
   Button,
-  Collapse,
-  useDisclosure,
 } from "@chakra-ui/react";
 
 // components
 import WithoutResults from "../common/WithoutResults";
 import Sale from "./Sale";
-import RangeDateFilter, { RangeDate } from "../common/RangeDateFilter";
 import SimpleBoard from "../dashboard/SimpleBoard";
 import SimpleBoardSkeleton from "../dashboard/SimpleBoardSkeleton";
 
 import { IProductItemFullRelated } from "../products/types";
 
 // custom hooks
-import { useSales } from "../../hooks/useSales";
-import { useSaleItems } from "../../hooks/useSaleItems";
+import { useQuery } from "@tanstack/react-query";
+import useAxiosPrivate from "../../hooks/useAxiosPrivate";
+import saleItemService from "../../services/saleItem";
+
 import { useProductItems } from "../../hooks/useProductItems";
 import { useInventories } from "../../hooks/useInventories";
 import { useTodayDate } from "../../hooks/useTodayDate";
@@ -46,19 +42,31 @@ import ProfileBase from "../common/permissions";
 const Sales = () => {
   const { checkRole } = useCheckRole();
   const today = useTodayDate();
-  const { isOpen, onToggle } = useDisclosure();
   const [rangeDate, setRangeDate] = useState({
     startDate: today,
     endDate: today,
   });
-  const querySales = useSales({
-    startDate: rangeDate.startDate,
-    endDate: rangeDate.endDate,
+  const axios = useAxiosPrivate();
+  const [requestedPage, setPage] = useState(1);
+  const summary = useQuery({
+    queryKey: ["sales", "summary", rangeDate, checkRole(ProfileBase.dashboard.stats)],
+    queryFn: async () => (await axios.get<{ total: number; billing?: number; cost?: number }>(
+      "/api/v1/sales/summary", { params: rangeDate }
+    )).data,
   });
-  const querySaleItems = useSaleItems({
-    startDate: rangeDate.startDate,
-    endDate: rangeDate.endDate,
+  const total = summary.data?.total ?? 0;
+  const countPeriod = rangeDate.startDate !== rangeDate.endDate ? "en el período"
+    : rangeDate.startDate === today ? "hoy" : "ese día";
+  const pages = Math.max(1, Math.ceil(total / 10));
+  const page = Math.min(requestedPage, pages);
+  const querySales = useQuery({
+    queryKey: ["sales", "page", rangeDate, page],
+    queryFn: async () => (await axios.get<{ data: ISaleFullRelated[] }>(
+      "/api/v1/sales/page", { params: { ...rangeDate, page } }
+    )).data.data,
   });
+  const loadSaleItems = async (id: string): Promise<ISaleItemFullRelated[]> =>
+    (await saleItemService.getAll({ id }, axios)).data;
   const queryProductItems = useProductItems({});
   const queryInventories = useInventories({});
 
@@ -98,43 +106,12 @@ const Sales = () => {
     };
   }, [checkRole]);
 
-  const sales = querySales?.data as ISaleFullRelated[];
-  // saleItems
-  querySaleItems?.data as ISaleItemFullRelated[];
-
-  const billings = sales
-    ?.filter((sale) => sale.status === "PAID")
-    ?.map((sale) => sale?.total) as number[];
-
-  const totalBillings = Number.parseFloat(
-    billings?.reduce((acc, currentValue) => acc + currentValue, 0).toFixed(2),
-  );
-
-  const totalCosts = Number(
-    sales
-      ?.filter((sale) => sale.status === "PAID")
-      ?.map((sale) => sale.costTotal)
-      .reduce((acc, currentValue) => Number(acc) + Number(currentValue), 0),
-  );
-
-  // profit
-  const totalRevenues = Number(totalBillings - totalCosts);
-
-  const onSubmit = (rangeDate: RangeDate) => {
-    if (rangeDate.startDate !== undefined && rangeDate.endDate !== undefined) {
-      setRangeDate({
-        startDate: rangeDate.startDate,
-        endDate: rangeDate.endDate,
-      });
-    }
-  };
-
-  const hasActiveDateFilter =
-    rangeDate.startDate !== today || rangeDate.endDate !== today;
-
-  // if (querySales?.isError) {
-  //   throwError(querySales?.error)
-  // }
+  const sales = querySales.data;
+  const totalBillings = summary.data?.billing ?? 0;
+  const totalCosts = summary.data?.cost ?? 0;
+  const totalRevenues = totalBillings - totalCosts;
+  const visiblePages = [...new Set([1, page - 1, page, page + 1, pages])]
+    .filter(value => value >= 1 && value <= pages).sort((a, b) => a - b);
 
   const saleList = sales?.map((sale) => {
     if (sale._id !== undefined && sale.createdAt !== undefined) {
@@ -146,7 +123,7 @@ const Sales = () => {
           inventories={inventories}
           inventoriesByAsset={inventoriesByAsset}
           inventoriesByAssetVariant={inventoriesByAssetVariant}
-          rangeDate={rangeDate}
+          loadSaleItems={loadSaleItems}
         />
       );
     }
@@ -154,61 +131,52 @@ const Sales = () => {
 
   return (
     <>
-      {querySales?.isLoading && (
-        <Card variant="outline" mt={5} mb={3}>
-          <CardBody>
-            <Stack>
-              <Skeleton height="20px" />
-              <Skeleton height="20px" />
-              <Skeleton height="20px" />
-            </Stack>
-          </CardBody>
-        </Card>
-      )}
-
-      {!querySales?.isError && !querySales?.isLoading && (
         <NewRecordPanel
           handleAddRecord={handleAddSale}
-          noRecords={saleList?.length}
+          noRecords={total}
+          countLabel={summary.data
+            ? `${total} ${total === 1 ? "venta" : "ventas"} ${countPeriod}`
+            : summary.isError ? "Cantidad no disponible" : "Contando ventas…"}
+          toolbar={<PeriodFilter label="Período de ventas" today={today} value={rangeDate} onChange={period => {
+            setPage(1);
+            setRangeDate(period);
+          }} />}
           title="ventas"
-          buttonLabel="Nueva venta (F2)"
+          buttonLabel="Nueva venta"
+          shortcut="F2"
           roles={ProfileBase.sales.create}
         />
-      )}
 
       {/* stats */}
-      <Grid templateColumns="repeat(12, 1fr)" gap={3}>
+      <Grid className="sales-metrics" templateColumns="repeat(12, minmax(0, 1fr))" gap={0}>
         {checkRole(ProfileBase.dashboard.stats) && (
           <>
-            <GridItem colSpan={{ base: 12, lg: 4 }}>
-              {querySales.isLoading && <SimpleBoardSkeleton numberRows={3} />}
-              {!querySales.isLoading && (
+            <GridItem colSpan={4}>
+              {summary.isLoading && <SimpleBoardSkeleton numberRows={3} />}
+              {summary.isSuccess && (
                 <SimpleBoard
                   title="Facturación"
                   amount={totalBillings}
-                  size={billings?.length}
                   fontColor="black"
                 />
               )}
             </GridItem>
-            <GridItem colSpan={{ base: 12, lg: 4 }}>
-              {querySales.isLoading && <SimpleBoardSkeleton numberRows={3} />}
-              {!querySales.isLoading && (
+            <GridItem colSpan={4}>
+              {summary.isLoading && <SimpleBoardSkeleton numberRows={3} />}
+              {summary.isSuccess && (
                 <SimpleBoard
                   title="Costo"
                   amount={totalCosts}
-                  size={sales?.length}
                   fontColor="black"
                 />
               )}
             </GridItem>
-            <GridItem colSpan={{ base: 12, lg: 4 }}>
-              {querySales.isLoading && <SimpleBoardSkeleton numberRows={3} />}
-              {!querySales.isLoading && (
+            <GridItem colSpan={4}>
+              {summary.isLoading && <SimpleBoardSkeleton numberRows={3} />}
+              {summary.isSuccess && (
                 <SimpleBoard
                   title="Ganancia"
                   amount={totalRevenues}
-                  size={billings?.length}
                   fontColor="black"
                 />
               )}
@@ -220,168 +188,12 @@ const Sales = () => {
       {/* end stats */}
 
       <Stack spacing={3} mt={3}>
-        <Card variant="outline">
-          <CardBody>
-            <Flex
-              direction={{ base: "column", md: "row" }}
-              align={{ base: "stretch", md: "center" }}
-              justify="space-between"
-              gap={3}
-            >
-              <Flex align="center" gap={3} wrap="wrap">
-                <Button
-                  onClick={onToggle}
-                  leftIcon={hasActiveDateFilter ? <CheckIcon /> : undefined}
-                  rightIcon={isOpen ? <ChevronUpIcon /> : <ChevronDownIcon />}
-                  colorScheme={isOpen || hasActiveDateFilter ? "purple" : "gray"}
-                  variant={isOpen || hasActiveDateFilter ? "solid" : "outline"}
-                  size={{ base: "sm", md: "md" }}
-                  width={{ base: "fit-content", md: "auto" }}
-                >
-                  {isOpen ? "Ocultar filtros" : "Mostrar filtros"}
-                </Button>
-                {hasActiveDateFilter && (
-                  <Badge colorScheme="purple" variant="subtle" px={2} py={1}>
-                    Filtros activos
-                  </Badge>
-                )}
-              </Flex>
-              <Text
-                fontSize="sm"
-                color="gray.500"
-                display={{ base: "none", md: "block" }}
-              >
-                Filtrá por rango de fechas solo cuando lo necesites.
-              </Text>
-            </Flex>
-            <Collapse in={isOpen} animateOpacity>
-              <Grid templateColumns="repeat(12, 1fr)" gap={3} mt={4}>
-                <GridItem colSpan={{ base: 12, md: 5, lg: 4 }}>
-                  <RangeDateFilter onSubmit={onSubmit} rangeDate={rangeDate} />
-                </GridItem>
-              </Grid>
-            </Collapse>
-          </CardBody>
-        </Card>
+        <Text as="h2" fontSize="xl" fontWeight="bold">Listado de ventas</Text>
         <Grid>
-          {querySales?.isLoading && (
-            <>
-              <Card variant="filled" mb={3}>
-                <CardBody>
-                  <Flex>
-                    <Spacer />
-                    <Skeleton
-                      width={"170px"}
-                      startColor="purple.500"
-                      endColor="purple.300"
-                      height="40px"
-                      borderRadius={"5px"}
-                    />
-                  </Flex>
-                </CardBody>
-              </Card>
-              <Card variant="outline" mb={3}>
-                <CardBody>
-                  <Stack>
-                    <Skeleton height="20px" />
-                    <Skeleton height="20px" />
-                  </Stack>
-                </CardBody>
-              </Card>
-              <Card variant="outline" mb={3}>
-                <CardBody>
-                  <Stack>
-                    <Skeleton height="20px" />
-                    <Skeleton height="20px" />
-                  </Stack>
-                </CardBody>
-              </Card>
-              <Card variant="outline" mb={3}>
-                <CardBody>
-                  <Stack>
-                    <Skeleton height="20px" />
-                    <Skeleton height="20px" />
-                  </Stack>
-                </CardBody>
-              </Card>
-              <Card variant="outline" mb={3}>
-                <CardBody>
-                  <Stack>
-                    <Skeleton height="20px" />
-                    <Skeleton height="20px" />
-                  </Stack>
-                </CardBody>
-              </Card>
-              <Card variant="outline" mb={3}>
-                <CardBody>
-                  <Stack>
-                    <Skeleton height="20px" />
-                    <Skeleton height="20px" />
-                  </Stack>
-                </CardBody>
-              </Card>
-            </>
-          )}
-
-          <Grid gap={2} templateColumns="repeat(12, 1fr)">
-            <GridItem
-              display={{ base: "none", md: "block" }}
-              colSpan={{ base: 12, md: 12, lg: 12 }}
-              colStart={{ base: 1, md: 1, lg: 1 }}
-            >
-              {!querySales?.isLoading && !querySales?.isError && (
-                <Card variant="outline">
-                  <CardBody>
-                    <Grid
-                      templateColumns="repeat(8, 1fr)"
-                      gap={2}
-                      alignItems={"center"}
-                    >
-                      <GridItem>
-                        <Flex direction="column" gap={2}>
-                          <Text fontWeight="bold">Cliente</Text>
-                        </Flex>
-                      </GridItem>
-                      <GridItem>
-                        <Flex direction="column" gap={2} placeItems={"center"}>
-                          <Text fontWeight="bold">Estado</Text>
-                        </Flex>
-                      </GridItem>
-                      <GridItem>
-                        <Flex direction="column" gap={2} placeItems={"center"}>
-                          <Text fontWeight="bold">Afip</Text>
-                        </Flex>
-                      </GridItem>
-                      <GridItem>
-                        <Flex direction="column" gap={2} placeItems={"center"}>
-                          <Text fontWeight="bold">Vendedor</Text>
-                        </Flex>
-                      </GridItem>
-                      <GridItem>
-                        <Flex direction="column" gap={2} placeItems={"center"}>
-                          <Text fontWeight="bold">Fecha</Text>
-                        </Flex>
-                      </GridItem>
-                      <GridItem>
-                        <Flex direction="column" gap={2} placeItems={"center"}>
-                          <Text fontWeight="bold">Cobro</Text>
-                        </Flex>
-                      </GridItem>
-                      <GridItem>
-                        <Flex direction="column" gap={2} placeItems={"center"}>
-                          <Text fontWeight="bold">Total</Text>
-                        </Flex>
-                      </GridItem>
-                      <GridItem>
-                        <Flex direction="column" gap={2} placeItems={"end"}>
-                          <Text fontWeight="bold">Acciones</Text>
-                        </Flex>
-                      </GridItem>
-                    </Grid>
-                  </CardBody>
-                </Card>
-              )}
-            </GridItem>
+          {querySales.isLoading && <Skeleton height="72px" />}
+          {(querySales.isError || summary.isError) && <Text role="alert">No se pudieron cargar todos los datos de ventas.</Text>}
+          <Grid className="record-list" gap={0} templateColumns="repeat(12, 1fr)">
+            <GridItem colSpan={12}><div className="sale-row row-labels"><span>Fecha</span><span>Cliente</span><span>Canal de cobro</span><span>Estado</span><span>Total</span><span aria-label="Acciones" /></div></GridItem>
             <GridItem
               colSpan={{ base: 12, md: 12, lg: 12 }}
               colStart={{ base: 1, md: 1, lg: 1 }}
@@ -398,6 +210,26 @@ const Sales = () => {
             </GridItem>
           </Grid>
         </Grid>
+        {pages > 1 && (
+          <Flex as="nav" aria-label="Páginas de ventas" justify="space-between" align="center" gap={2} wrap="wrap">
+            <Text role="status" fontSize="sm" color="appMutedText">
+              {(page - 1) * 10 + 1}–{Math.min(page * 10, total)} de {total} ventas
+            </Text>
+            <Flex align="center" gap={1}>
+              <Button size="sm" variant="outline" aria-label="Página anterior" isDisabled={page === 1} onClick={() => setPage(page - 1)}>‹</Button>
+              <Flex gap={1} align="center" display={{ base: "none", md: "flex" }}>
+                {visiblePages.map((value, index) => (
+                  <Flex key={value} align="center" gap={1}>
+                    {index > 0 && value - visiblePages[index - 1] > 1 && <Text aria-hidden="true">…</Text>}
+                    <Button size="sm" aria-label={`Página ${value}`} aria-current={page === value ? "page" : undefined}
+                      variant={page === value ? "solid" : "ghost"} colorScheme="purple" onClick={() => setPage(value)}>{value}</Button>
+                  </Flex>
+                ))}
+              </Flex>
+              <Button size="sm" variant="outline" aria-label="Página siguiente" isDisabled={page === pages} onClick={() => setPage(page + 1)}>›</Button>
+            </Flex>
+          </Flex>
+        )}
       </Stack>
     </>
   );

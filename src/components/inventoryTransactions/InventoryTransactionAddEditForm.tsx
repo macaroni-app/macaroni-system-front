@@ -1,11 +1,9 @@
+import "./SingleTransaction.css";
 import {
-  Grid,
-  GridItem,
   Button,
   Card,
   CardBody,
   Heading,
-  Stack,
 } from "@chakra-ui/react";
 
 // Components
@@ -66,7 +64,7 @@ const InventoryTransactionAddEditForm = (props: Props) => {
     return false;
   })?._id;
 
-  const { register, formState, handleSubmit, control } =
+  const { register, formState, handleSubmit, control, watch } =
     useForm<IInventoryTransactionLessRelated>({
       resolver: zodResolver(inventoryTransactionSchema),
       values: {
@@ -81,13 +79,6 @@ const InventoryTransactionAddEditForm = (props: Props) => {
           (isEditing ? undefined : TransactionReason.BUY),
       },
     });
-
-  const getTransactinTypeOptions = () => {
-    return [
-      { _id: "UP", name: "Aumentar" },
-      { _id: "DOWN", name: "Disminuir" },
-    ];
-  };
 
   const getTransactinReasonOptions = () => {
     return [
@@ -109,107 +100,52 @@ const InventoryTransactionAddEditForm = (props: Props) => {
     return "No hay datos";
   };
 
-  return (
-    <>
-      {isLoading && <Loading />}
-      {!isLoading && (
-        <Grid templateColumns={{ base: "repeat(12, 1fr)" }} mt={5}>
-          <GridItem colSpan={{ base: 10, md: 8 }} colStart={{ base: 2, md: 3 }}>
-            <Card mb={3} variant="outline">
-              <CardBody>
-                <Heading mb={3} textAlign="center" size="lg">
-                  {!isEditing
-                    ? "Nueva transacción de inventario"
-                    : "Modificar transacción de inventario"}
-                </Heading>
-                <form noValidate onSubmit={handleSubmit(onSubmit)}>
-                  <Grid mb={4}>
-                    <GridItem>
-                      <MySelect
-                        formState={formState}
-                        register={register}
-                        field={"asset"}
-                        placeholder={"Buscar inventario ..."}
-                        label={"Inventario"}
-                        control={control}
-                        data={inventoryOptions as never}
-                        isRequired={true}
-                        noOptionsMessage={getNoOptionMessage()}
-                      />
-                    </GridItem>
-                  </Grid>
-                  <Grid mb={4}>
-                    <GridItem>
-                      <MyInput
-                        register={register}
-                        formState={formState}
-                        field={"affectedAmount"}
-                        type={"number"}
-                        placeholder={"Cantidad afectada"}
-                        label={"Cantidad afectada"}
-                      />
-                    </GridItem>
-                  </Grid>
-                  <Grid mb={4}>
-                    <GridItem>
-                      <MySelect
-                        formState={formState}
-                        register={register}
-                        field={"transactionType"}
-                        placeholder={"Seleccionar tipo ..."}
-                        label={"Tipo de transacción"}
-                        control={control}
-                        data={getTransactinTypeOptions()}
-                        isRequired={true}
-                        noOptionsMessage={getNoOptionMessage()}
-                      />
-                    </GridItem>
-                  </Grid>
-                  <Grid mb={4}>
-                    <GridItem>
-                      <MySelect
-                        formState={formState}
-                        register={register}
-                        field={"transactionReason"}
-                        placeholder={"Seleccionar motivo ..."}
-                        label={"Motivo de la transacción"}
-                        control={control}
-                        data={getTransactinReasonOptions()}
-                        isRequired={true}
-                        noOptionsMessage={getNoOptionMessage()}
-                      />
-                    </GridItem>
-                  </Grid>
+  const [asset, quantity, direction] = watch(["asset", "affectedAmount", "transactionType"]);
+  const available = inventories?.find(inventory => inventory._id === asset)?.quantityAvailable;
+  const showPreview = !isEditing && available != null && Number.isFinite(quantity) && Number(quantity) >= 0;
+  const delta = direction === TransactionType.DOWN ? -Number(quantity) : Number(quantity);
+  const selectProps = { formState, register, control, isRequired: true };
 
-                  <Stack
-                    spacing={3}
-                    direction={{ base: "column", md: "row" }}
-                    justifyContent={"end"}
-                  >
-                    <Button
-                      isLoading={isLoading}
-                      type="submit"
-                      colorScheme="purple"
-                      variant="solid"
-                    >
-                      {!isEditing ? "Guardar" : "Actualizar"}
-                    </Button>
-                    <Button
-                      onClick={() => onCancelOperation()}
-                      colorScheme="gray"
-                      variant="solid"
-                    >
-                      Cancelar
-                    </Button>
-                  </Stack>
-                </form>
-              </CardBody>
-            </Card>
-          </GridItem>
-        </Grid>
-      )}
-    </>
+  if (isLoading) return <Loading />;
+
+  return (
+    <Card as="section" variant="outline" className="single-txn" my={5} maxW="52rem">
+      <CardBody>
+        <Heading as="h1" className="single-txn-title">
+          {isEditing ? "Modificar transacción de inventario" : "Nueva transacción de inventario"}
+        </Heading>
+        <form noValidate onSubmit={handleSubmit(onSubmit)}>
+          <div className="single-txn-fields">
+            <MySelect {...selectProps} field="asset" inputId="txn-asset" label="Inventario"
+              placeholder="Buscar insumo o variante" data={inventoryOptions}
+              noOptionsMessage={getNoOptionMessage()} />
+            <MyInput register={register} formState={formState} field="affectedAmount"
+              type="number" placeholder="Cantidad" label="Cantidad" />
+            <fieldset className="single-txn-direction">
+              <legend>Movimiento</legend>
+              <div>{[[TransactionType.UP, "Entrada"], [TransactionType.DOWN, "Salida"]].map(([value, label]) => (
+                <label key={value}>
+                  <input type="radio" {...register("transactionType")} value={value} />
+                  <span aria-hidden="true">{value === TransactionType.UP ? "+" : "−"}</span> {label}
+                </label>
+              ))}</div>
+            </fieldset>
+            <MySelect {...selectProps} field="transactionReason" inputId="txn-reason" label="Motivo"
+              placeholder="Elegir motivo" data={getTransactinReasonOptions()} noOptionsMessage="Sin coincidencias" />
+          </div>
+          {showPreview && <div className="single-txn-stock" aria-live="polite">
+            <span>Stock disponible tras guardar</span>
+            <strong>{Number(available).toLocaleString("es-AR")} → {(Number(available) + delta).toLocaleString("es-AR")}</strong>
+          </div>}
+          <div className="single-txn-actions">
+            <Button type="button" variant="ghost" onClick={onCancelOperation}>Cancelar</Button>
+            <Button type="submit" colorScheme="brand">{isEditing ? "Actualizar" : "Guardar transacción"}</Button>
+          </div>
+        </form>
+      </CardBody>
+    </Card>
   );
+
 };
 
 export default InventoryTransactionAddEditForm;
