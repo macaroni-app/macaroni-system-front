@@ -2,6 +2,13 @@ import { AxiosInstance } from "axios"
 
 const REPORT_URL = "/api/v1/reports"
 
+export interface MonthlyBilling {
+  month: string
+  total: number
+  count: number
+  unmatched: number
+}
+
 interface IFilters {
   id?: string
   historyMonthToRetrieve?: number
@@ -10,6 +17,10 @@ interface IFilters {
 }
 
 const reportsService = {
+  getMonthlyBilling: async (axiosPrivate: AxiosInstance) => {
+    const { data } = await axiosPrivate.get<{ data: MonthlyBilling[] }>(`${REPORT_URL}/monthly-billing`)
+    return data.data
+  },
   getAllSales: async (filters: IFilters, axiosPrivate: AxiosInstance) => {
     let finalUrl
 

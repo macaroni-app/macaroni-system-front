@@ -1,5 +1,8 @@
+import { useQuery } from "@tanstack/react-query";
+import useAxiosPrivate from "../../hooks/useAxiosPrivate";
+import reportsService from "../../services/reports";
+import MonthlyBillingChart from "./MonthlyBillingChart";
 import { displayMoney } from "../../utils/displayMoney";
-import DailySalesChart from "./DailySalesChart";
 import { Button, Flex, Grid, GridItem, Heading, Text } from "@chakra-ui/react";
 
 import { Link } from "react-router-dom";
@@ -14,15 +17,8 @@ import { useSalesReport } from "../../hooks/useSalesReport";
 import QuickInventoryReport from "./QuickInventoryReport";
 import SimpleBoard from "./SimpleBoard";
 import SimpleBoardSkeleton from "./SimpleBoardSkeleton";
-import InventoryTransactionReport from "./InventoryTransactionReport";
 import LineChart from "./LineChart";
-import BarChart from "./BarChart";
-import SalesCostsProfitChart from "./SalesCostsProfitChart";
 import SalesByPaymentChannelChart from "./SalesByPaymentChannelChart";
-import SellableReservedStockChart from "./SellableReservedStockChart";
-import PendingOrderPaymentsChart from "./PendingOrderPaymentsChart";
-import TopSoldProductsChart from "./TopSoldProductsChart";
-import InventoryMovementsByReasonChart from "./InventoryMovementsByReasonChart";
 
 // types
 import { ISaleFullRelated } from "../sales/types";
@@ -40,14 +36,6 @@ const Dashboard = () => {
 
   const queryFixedCosts = useFixedCostsReport({ historyMonthToRetrieve: 1 });
   const [month] = monthlyProfit(sales ?? [], queryFixedCosts.data ?? [], 1);
-  const billedAmounts = sales
-    ?.filter((sale) => sale.status === "PAID" && sale.isBilled === true)
-    ?.map((sale) => sale?.total) as number[];
-
-  const totalBilled = Number.parseFloat(
-    billedAmounts?.reduce((acc, currentValue) => acc + currentValue, 0).toFixed(2),
-  );
-
   // assets costs
   const queryInventories = useInventories({});
   const inventories = queryInventories?.inventories as IInventoryFullRelated[];
@@ -65,10 +53,18 @@ const Dashboard = () => {
   );
 
   const canViewStats = checkRole(ProfileBase.dashboard.stats);
+  const axiosPrivate = useAxiosPrivate();
+  const billing = useQuery({
+    queryKey: ["monthlyBilling"],
+    queryFn: () => reportsService.getMonthlyBilling(axiosPrivate),
+    enabled: canViewStats,
+    staleTime: 60_000,
+  });
+  const currentBilling = billing.data?.[billing.data.length - 1];
   const fixedCostsReady = queryFixedCosts.isSuccess;
   const metrics = [
     { title: "Ventas cobradas", amount: month.total,
-      secondary: { label: "Total facturado", value: querySales.isSuccess ? displayMoney.format(totalBilled) : "—" } },
+      secondary: { label: "Total facturado", value: billing.isSuccess && currentBilling ? displayMoney.format(currentBilling.total) : "—" } },
     { title: "Costo de ventas", amount: month.costCotal,
       secondary: { label: "Costo fijo", value: fixedCostsReady ? displayMoney.format(month.fixedCosts) : "—" } },
     { title: "Ganancia bruta", amount: month.profit,
@@ -117,36 +113,8 @@ const Dashboard = () => {
       {canViewStats && (
         <>
           <GridItem colSpan={{ base: 12, xl: 4 }} minW={0}><SalesByPaymentChannelChart /></GridItem>
-          <GridItem colSpan={12}><TopSoldProductsChart /></GridItem>
-          <GridItem colSpan={12}><DailySalesChart sales={sales} /></GridItem>
-          <GridItem colSpan={12}><SalesCostsProfitChart /></GridItem>
           <GridItem colSpan={12}><LineChart /></GridItem>
-        </>
-      )}
-      {checkRole(ProfileBase.dashboard.stockTab) && (
-        <>
-          <GridItem colSpan={12} minW={0}>
-            <details>
-              <summary>Ver gráficos de costo y reservas del inventario</summary>
-              <Grid templateColumns={{ base: "minmax(0, 1fr)", xl: "repeat(2, minmax(0, 1fr))" }} gap={4} mt={3}>
-                <GridItem minW={0}><BarChart /></GridItem>
-                <GridItem minW={0}><SellableReservedStockChart /></GridItem>
-              </Grid>
-            </details>
-          </GridItem>
-          <GridItem colSpan={{ base: 12 }}>
-            <InventoryMovementsByReasonChart />
-          </GridItem>
-        </>
-      )}
-      {canViewStats && (
-        <>
-          <GridItem colSpan={{ base: 12 }}>
-            <PendingOrderPaymentsChart />
-          </GridItem>
-          <GridItem colSpan={{ base: 12 }}>
-            <InventoryTransactionReport />
-          </GridItem>
+          <GridItem colSpan={12}><MonthlyBillingChart months={billing.data} failed={billing.isError} /></GridItem>
         </>
       )}
     </Grid>

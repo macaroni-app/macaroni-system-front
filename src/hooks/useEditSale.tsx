@@ -38,6 +38,11 @@ export const useEditSale = () => {
         queryClient.setQueryData(["sales"], context.previousSales)
       }
     },
+    onSuccess: (_data, { saleToUpdate }) => {
+      if (saleToUpdate.isBilled !== undefined) {
+        void queryClient.invalidateQueries({ queryKey: ["monthlyBilling"] })
+      }
+    },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["sales"] })
     },
