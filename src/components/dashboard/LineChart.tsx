@@ -10,6 +10,8 @@ import {
   type AreaData,
 } from "lightweight-charts"
 import {
+  Button,
+  ButtonGroup,
   Text,
   Card,
   CardBody,
@@ -34,9 +36,9 @@ import { useSalesReport } from "../../hooks/useSalesReport"
 import Loading from "../common/Loading"
 
 // types
-import { ISaleFullRelated } from "../sales/types"
+import { useFixedCostsReport } from "../../hooks/useFixedCostsReport"
 
-import { groupSalesByMonth, MonthData } from "../../utils/reports"
+import { monthlyProfit, MonthData } from "../../utils/reports"
 
 interface ProfitAreaChartProps {
   profitRecords: MonthData[]
@@ -109,6 +111,7 @@ const ProfitAreaChart = ({
       value: Number(profitRecord.total.toFixed(2)),
     }))
 
+    areaSeries.createPriceLine({ price: 0, color: chartTextColor, lineWidth: 1, axisLabelVisible: false, title: "" })
     areaSeries.setData(chartData)
     markers.current = createSeriesMarkers(areaSeries)
     chart.subscribeClick(({ logical, time }) => {
@@ -157,20 +160,29 @@ const LineChart = () => {
 
   const [selection, setSelection] = useState<number | null>(null)
   const query = useSalesReport({ historyMonthToRetrieve: numberOfMonth })
-  const sales = query.data as ISaleFullRelated[]
-  const records = useMemo(() => groupSalesByMonth(
-    sales?.filter(sale => sale.status === "PAID"), numberOfMonth
-  ).map(month => ({ ...month, total: month.profit })), [sales, numberOfMonth])
+  const [mode, setMode] = useState<"Neta" | "Bruta">("Neta")
+  const expenses = useFixedCostsReport({ historyMonthToRetrieve: numberOfMonth })
+  const records = useMemo(() => monthlyProfit(query.data ?? [], expenses.data ?? [], numberOfMonth)
+    .map(month => ({ ...month, total: mode === "Neta" ? month.netProfit : month.profit })),
+    [query.data, expenses.data, numberOfMonth, mode])
   const index = selection ?? records.length - 1
   const month = records[index]
 
-  if (query.isLoading) return <Loading />
+  const failed = query.isError || (mode === "Neta" && expenses.isError)
+  const loading = query.isLoading || (mode === "Neta" && expenses.isLoading)
 
   return (
     <Card variant="outline" mb={3}>
       <CardHeader>
         <Flex align="center" justify="space-between" gap={2} wrap="wrap">
           <Heading size="md">Ganancia mensual</Heading>
+          <Flex gap={2} wrap="wrap">
+            <ButtonGroup size="sm" isAttached aria-label="Tipo de ganancia">
+              {(["Neta", "Bruta"] as const).map(option => (
+                <Button key={option} aria-pressed={mode === option} colorScheme={mode === option ? "brand" : "gray"}
+                  onClick={() => setMode(option)}>{option}</Button>
+              ))}
+            </ButtonGroup>
           <Select
             aria-label="Período de ganancia mensual"
             size="sm" w="auto" rounded="md" value={numberOfMonth}
@@ -183,8 +195,11 @@ const LineChart = () => {
               <option key={count} value={count}>Últimos {count} meses</option>
             ))}
           </Select>
+          </Flex>
         </Flex>
       </CardHeader>
+      {failed ? <CardBody role="alert">No se pudo cargar la ganancia {mode.toLowerCase()}.</CardBody>
+        : loading ? <CardBody><Loading /></CardBody> : <>
       <CardBody pt={0}>
         <ProfitAreaChart profitRecords={records} selectedIndex={index} onSelect={setSelection}
           chartTextColor={chartTextColor} gridColor={gridColor} />
@@ -198,11 +213,17 @@ const LineChart = () => {
           isDisabled={index === 0} onClick={() => setSelection(index - 1)} />
         <Flex align="center" justify="space-between" gap={2} flex={1} minW={0} aria-live="polite" aria-atomic="true">
           <Text fontSize={{ base: "sm", md: "md" }}>{month.monthName} {month.year}</Text>
-          <Text fontWeight="bold" textAlign="right" color={linkColor}>{currency.format(month.total)}</Text>
+          <Box textAlign="right">
+            {mode === "Neta" && <Text fontSize="sm" color={helperTextColor}>
+              Bruta {currency.format(month.profit)} · Gastos fijos {currency.format(month.fixedCosts)}
+            </Text>}
+            <Text fontWeight="bold" color={linkColor}>{mode} {currency.format(month.total)}</Text>
+          </Box>
         </Flex>
         <IconButton aria-label="Mes siguiente" variant="ghost" size="sm" icon={<ChevronRightIcon boxSize={5} />}
           isDisabled={index === records.length - 1} onClick={() => setSelection(index + 1)} />
       </CardFooter>
+      </>}
     </Card>
   )
 }

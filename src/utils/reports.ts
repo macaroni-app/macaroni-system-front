@@ -1,3 +1,4 @@
+import type { IFixedCost } from "../components/fixedCosts/types";
 import { IAssetLessCategory } from "../components/assets/types";
 import { IInventoryTransactionFullRelated } from "../components/inventoryTransactions/types";
 import { ISaleFullRelated } from "../components/sales/types"
@@ -66,6 +67,20 @@ export const groupSalesByMonth = (sales: ISaleFullRelated[], numberOfMonths: num
   }
 
   return allMonths;
+};
+
+export const monthlyProfit = (sales: ISaleFullRelated[], expenses: IFixedCost[], months: number) => {
+  const expensesByMonth = new Map<string, number>();
+  for (const expense of expenses) {
+    const date = new Date(String(expense.operationDate));
+    const key = `${date.getFullYear()}-${date.getMonth() + 1}`;
+    expensesByMonth.set(key, (expensesByMonth.get(key) ?? 0) + Number(expense.amount));
+  }
+
+  return groupSalesByMonth(sales.filter(sale => sale.status === "PAID"), months).map(month => {
+    const fixedCosts = expensesByMonth.get(`${month.year}-${month.month}`) ?? 0;
+    return { ...month, fixedCosts, netProfit: month.profit - fixedCosts };
+  });
 };
 
 export type TransactionResult = {

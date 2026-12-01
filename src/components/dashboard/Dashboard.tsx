@@ -27,7 +27,7 @@ import InventoryMovementsByReasonChart from "./InventoryMovementsByReasonChart";
 // types
 import { ISaleFullRelated } from "../sales/types";
 import { IInventoryFullRelated } from "../inventories/types";
-import { IFixedCost } from "../fixedCosts/types";
+import { monthlyProfit } from "../../utils/reports";
 
 import ProfileBase from "../common/permissions";
 
@@ -38,13 +38,8 @@ const Dashboard = () => {
   const querySales = useSalesReport({ historyMonthToRetrieve: 1 });
   const sales = querySales?.data as ISaleFullRelated[];
 
-  const billings = sales
-    ?.filter((sale) => sale.status === "PAID")
-    ?.map((sale) => sale?.total) as number[];
-
-  const totalBillings = Number.parseFloat(
-    billings?.reduce((acc, currentValue) => acc + currentValue, 0).toFixed(2),
-  );
+  const queryFixedCosts = useFixedCostsReport({ historyMonthToRetrieve: 1 });
+  const [month] = monthlyProfit(sales ?? [], queryFixedCosts.data ?? [], 1);
   const billedAmounts = sales
     ?.filter((sale) => sale.status === "PAID" && sale.isBilled === true)
     ?.map((sale) => sale?.total) as number[];
@@ -52,16 +47,6 @@ const Dashboard = () => {
   const totalBilled = Number.parseFloat(
     billedAmounts?.reduce((acc, currentValue) => acc + currentValue, 0).toFixed(2),
   );
-
-  const totalCosts = Number(
-    sales
-      ?.filter((sale) => sale.status === "PAID")
-      ?.map((sale) => sale.costTotal)
-      .reduce((acc, currentValue) => Number(acc) + Number(currentValue), 0),
-  );
-
-  // profit
-  const totalRevenues = Number(totalBillings - totalCosts);
 
   // assets costs
   const queryInventories = useInventories({});
@@ -79,31 +64,15 @@ const Dashboard = () => {
     assetCosts?.reduce((acc, currentValue) => acc + currentValue, 0).toFixed(2),
   );
 
-  // Net costs
-  const queryFixedCosts = useFixedCostsReport({ historyMonthToRetrieve: 1 });
-  const fixedCosts = queryFixedCosts?.data as IFixedCost[];
-  const fixedCostAmounts = fixedCosts?.map(
-    (fixedCost) => fixedCost.amount,
-  ) as number[];
-
-  const totalFixedCosts = Number.parseFloat(
-    fixedCostAmounts
-      ?.reduce((acc, currentValue) => acc + currentValue, 0)
-      .toFixed(2),
-  );
-
-  // Net revenues
-  const netRevenue = Number(totalRevenues - totalFixedCosts);
-
   const canViewStats = checkRole(ProfileBase.dashboard.stats);
   const fixedCostsReady = queryFixedCosts.isSuccess;
   const metrics = [
-    { title: "Ventas cobradas", amount: totalBillings,
+    { title: "Ventas cobradas", amount: month.total,
       secondary: { label: "Total facturado", value: querySales.isSuccess ? displayMoney.format(totalBilled) : "—" } },
-    { title: "Costo de ventas", amount: totalCosts,
-      secondary: { label: "Costo fijo", value: fixedCostsReady ? displayMoney.format(totalFixedCosts) : "—" } },
-    { title: "Ganancia bruta", amount: totalRevenues,
-      secondary: { label: "Ganancia neta", value: fixedCostsReady && querySales.isSuccess ? displayMoney.format(netRevenue) : "—" } },
+    { title: "Costo de ventas", amount: month.costCotal,
+      secondary: { label: "Costo fijo", value: fixedCostsReady ? displayMoney.format(month.fixedCosts) : "—" } },
+    { title: "Ganancia bruta", amount: month.profit,
+      secondary: { label: "Ganancia neta", value: fixedCostsReady && querySales.isSuccess ? displayMoney.format(month.netProfit) : "—" } },
   ];
 
   return (
