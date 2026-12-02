@@ -21,6 +21,9 @@ import { useAdjustManyInventory } from "../../hooks/useAdjustManyInventory";
 import { getInventoryDisplayName } from "../../utils/variants";
 import { IInventoryFullRelated } from "../inventories/types";
 
+const inventoryUnitCost = (inventory: IInventoryFullRelated) =>
+  inventory.assetVariant?.costPrice ?? inventory.asset?.costPrice;
+
 const InventoryTransactionBulkForm = () => {
   const [isLoading, setIsLoading] = useState(false);
 
@@ -36,6 +39,7 @@ const InventoryTransactionBulkForm = () => {
     .map((inventory) => ({
       _id: String(inventory._id),
       quantityAvailable: inventory.quantityAvailable,
+      unitCost: inventoryUnitCost(inventory),
       name: getInventoryDisplayName({
         asset: inventory.asset,
         assetVariant: inventory.assetVariant,
@@ -88,9 +92,7 @@ const InventoryTransactionBulkForm = () => {
 
           inventoryTransaction.currentQuantityAvailable =
             (selectedInventory.quantityAvailable ?? 0) + quantityDelta;
-          inventoryTransaction.unitCost =
-            selectedInventory.assetVariant?.costPrice ??
-            selectedInventory.asset?.costPrice;
+          inventoryTransaction.unitCost = inventoryUnitCost(selectedInventory);
 
           adjustments.push({
             id: selectedInventory._id,

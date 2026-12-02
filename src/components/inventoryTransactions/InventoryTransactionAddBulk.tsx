@@ -1,5 +1,5 @@
 import "./BulkEntry.css";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { SubmitHandler, useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
@@ -42,6 +42,10 @@ import Loading from "../common/Loading";
 import MySelect from "../ui/inputs/MySelect";
 import { InventoryOption } from "./InventoryTransactionForm";
 
+const pesos = new Intl.NumberFormat("es-AR", {
+  style: "currency", currency: "ARS", minimumFractionDigits: 0, maximumFractionDigits: 2,
+});
+
 const typeOptions = [
       { _id: "UP", name: "Entrada" },
       { _id: "DOWN", name: "Salida" },
@@ -64,7 +68,7 @@ interface Props {
   onCancelOperation: () => void;
   isEditing: boolean;
   isLoading: boolean;
-  inventoryOptions: (InventoryOption & { quantityAvailable?: number })[];
+  inventoryOptions: (InventoryOption & { quantityAvailable?: number; unitCost?: number })[];
 }
 
 const InventoryTransactionAddBulkForm = ({
@@ -100,7 +104,22 @@ const InventoryTransactionAddBulkForm = ({
   const [defaults, setDefaults] = useState({transactionType:TransactionType.UP, transactionReason:TransactionReason.BUY});
   const [editingId, setEditingId] = useState<string>();
   const rows = inventoryTransactions.inventoryTransactions ?? [];
-  const stockById = new Map(inventoryOptions.map(option => [option._id, option.quantityAvailable]));
+  const optionsById = useMemo(() => new Map(inventoryOptions.map(option => [option._id, option])), [inventoryOptions]);
+  const purchaseLines = rows.map(row => {
+    if (!row.asset || row.transactionType !== TransactionType.UP || row.transactionReason !== TransactionReason.BUY) return;
+    const unitCost = optionsById.get(row.asset)?.unitCost;
+    const quantity = Number.isFinite(row.affectedAmount) && Number(row.affectedAmount) >= 0 ? row.affectedAmount : undefined;
+    const cents = unitCost != null && Number.isFinite(unitCost) && quantity != null
+      ? Math.round(unitCost * quantity * 100) : undefined;
+    return { unitCost, quantity, cents };
+  });
+  const totalCents = purchaseLines.reduce((sum, line) => sum + (line?.cents ?? 0), 0);
+  const purchaseUnits = purchaseLines.reduce((sum, line) => sum + (line?.quantity ?? 0), 0);
+  const partial = purchaseLines.some(line => line && line.cents == null);
+  const summary = <div className="bulk-purchase-summary" aria-live="polite">
+    <span>{partial ? "Total parcial de compra" : "Total de compra"} <strong>{pesos.format(totalCents / 100)}</strong></span>
+    <small>{purchaseUnits.toLocaleString("es-AR")} {purchaseUnits === 1 ? "unidad de compra" : "unidades de compra"}</small>
+  </div>;
   const changes = new Map<string, number>();
   for (const row of rows) {
     if (!row.asset || !Number.isFinite(row.affectedAmount) || Number(row.affectedAmount) < 0) continue;
@@ -142,10 +161,11 @@ const InventoryTransactionAddBulkForm = ({
                 </label>
               </div>
               <div className="bulk-lines">
-                <div className="bulk-entry-grid bulk-cols" aria-hidden="true"><span>Inventario</span><span>Cantidad</span><span>Stock tras guardar</span><span>Motivo</span></div>
+                <div className="bulk-entry-grid bulk-cols" aria-hidden="true"><span>Inventario</span><span>Cantidad</span><span>Stock tras guardar</span><span>Motivo</span><span className="bulk-amount">Subtotal compra</span></div>
               {fields.map((field, index) => {
+                const purchase = purchaseLines[index];
                 const row = rows[index]
-                const before = row?.asset ? stockById.get(row.asset) : undefined;
+                const before = row?.asset ? optionsById.get(row.asset)?.quantityAvailable : undefined;
                 const change = row?.asset ? changes.get(row.asset) : undefined;
                 const hasPreview = before != null && change != null && Number.isFinite(row?.affectedAmount) && Number(row?.affectedAmount) >= 0;
                 const prefix = `inventoryTransactions.${index}` as const
@@ -157,6 +177,9 @@ const InventoryTransactionAddBulkForm = ({
                         register={register} control={control} formState={formState}
                         data={inventoryOptions} label="Inventario" placeholder="Buscar insumo o variante" isRequired
                         noOptionsMessage="Sin inventarios disponibles" />
+                      {purchase && <Text fontSize="xs" color="appMutedText" mt={1}>
+                        {purchase.unitCost != null ? pesos.format(purchase.unitCost) + " / unidad" : "Costo pendiente"}
+                      </Text>}
                     </div>
                     <label className="bulk-quantity"><span>Cantidad</span><Input type="number" min={0} step="any" required
                       {...register(`${prefix}.affectedAmount`, {valueAsNumber:true})} /></label>
@@ -167,6 +190,9 @@ const InventoryTransactionAddBulkForm = ({
                     <Text alignSelf="center" fontSize="sm">
                       {row?.transactionType !== defaults.transactionType && typeOptions.find(o => o._id === row?.transactionType)?.name + " · "}{reasonOptions.find(o => o._id === row?.transactionReason)?.name}
                     </Text>
+                    <div className="bulk-amount"><small>Subtotal compra</small>
+                      {purchase?.cents != null ? pesos.format(purchase.cents / 100) : "—"}
+                    </div>
                     <Button type="button" variant="ghost" colorScheme="brand" aria-expanded={editing}
                       onClick={() => setEditingId(editing ? undefined : field.id)}>{editing ? "Listo" : "Cambiar"}</Button>
                   </div>
@@ -185,10 +211,11 @@ const InventoryTransactionAddBulkForm = ({
               </div>
               <Flex className="bulk-footer" gap={3} wrap="wrap" justify="space-between">
                 <Button type="button" variant="outline" leftIcon={<AddIcon />} onClick={() => append({asset:"", ...defaults})}>Agregar insumo</Button>
-                <Flex gap={2} wrap="wrap">
+                {summary}
+              </Flex>
+              <Flex className="bulk-save-actions" gap={2} wrap="wrap" justify="flex-end">
                   <Button type="button" variant="ghost" onClick={onCancelOperation}>Cancelar</Button>
                   <Button type="submit" colorScheme="brand" isDisabled={!ready || ready !== fields.length}>{saveLabel}</Button>
-                </Flex>
               </Flex>
                   <Modal size={"xl"} isOpen={isOpen} onClose={onClose}>
                     <ModalOverlay />
@@ -257,6 +284,7 @@ const InventoryTransactionAddBulkForm = ({
                             </Table>
                           </TableContainer>
                         )}
+                        {summary}
                       </ModalBody>
 
                       <ModalFooter>
